@@ -184,7 +184,7 @@ const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv', 'w
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'wma', 'aif', 'aiff', 'mid', 'midi']);
 const DATA_EXTS = new Set(['csv', 'tsv', 'json', 'xlsx', 'xls', 'ods', 'yaml', 'yml', 'xml', 'ndjson', 'jsonl', 'pptx']);
 const DOC_EXTS = new Set(['md', 'markdown', 'txt', 'html', 'htm', 'docx', 'pdf', 'epub', 'rtf', 'odt']);
-const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa']);
+const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa', 'lrc', 'sbv']);
 const FONT_EXTS = new Set(['ttf', 'otf', 'woff2']);
 const ARCHIVE_EXTS = new Set(['zip', 'tar', '7z']);
 const MIDI_EXTS = new Set(['mid', 'midi']);
@@ -227,6 +227,9 @@ const MIME = {
   vtt: 'text/vtt',
   ass: 'text/x-ssa',
   ssa: 'text/x-ssa',
+  lrc: 'text/plain',
+  sbv: 'text/plain',
+  targz: 'application/gzip',
   ttf: 'font/ttf',
   otf: 'font/otf',
   woff2: 'font/woff2',
@@ -301,6 +304,7 @@ const TARGETS = {
     { id: 'ndjson', label: 'NDJSON' },
     { id: 'xlsx', label: 'XLSX' },
     { id: 'ods', label: 'ODS' },
+    { id: 'pptx', label: 'PPTX' },
     { id: 'md', label: 'MD TABLE' },
     { id: 'sql', label: 'SQL' },
     { id: 'html', label: 'HTML' },
@@ -312,6 +316,7 @@ const TARGETS = {
     { id: 'txt', label: 'TXT' },
     { id: 'docx', label: 'DOCX' },
     { id: 'odt', label: 'ODT' },
+    { id: 'pptx', label: 'PPTX' },
     { id: 'epub', label: 'EPUB' },
     { id: 'rtf', label: 'RTF' },
     { id: 'md', label: 'MD' },
@@ -337,6 +342,7 @@ const TARGETS = {
     { id: 'inspect', label: 'Inspect' },
     { id: 'zip', label: 'Re-ZIP' },
     { id: 'tar', label: 'TAR' },
+    { id: 'targz', label: 'TAR.GZ' },
     { id: '7z', label: '7Z' },
     { id: 'gzip', label: 'GZIP' },
   ],
@@ -344,6 +350,8 @@ const TARGETS = {
     { id: 'srt', label: 'SRT' },
     { id: 'vtt', label: 'VTT' },
     { id: 'ass', label: 'ASS' },
+    { id: 'lrc', label: 'LRC' },
+    { id: 'sbv', label: 'SBV' },
     { id: 'txt', label: 'TXT' },
     { id: 'gzip', label: 'GZIP' },
   ],
@@ -681,7 +689,7 @@ function metaLine(item) {
 function targetsFor(item) {
   const targets = TARGETS[item.category] || TARGETS.other;
   if (item.mediaKind === 'midi') {
-    return targets.filter((target) => ['wav', 'mp3', 'ogg', 'm4a', 'mp4', 'webm'].includes(target.id));
+    return targets.filter((target) => ['wav', 'mp3', 'ogg', 'm4a', 'flac', 'opus', 'mp4', 'webm', 'gif'].includes(target.id));
   }
   return targets;
 }
@@ -1851,6 +1859,18 @@ async function convertData(item, target) {
     return { blob, name: `${base}.ods`, size: blob.size, kind: 'data', preview: rowsToMarkdown(rows.slice(0, 8), fields) };
   }
 
+  if (target === 'pptx') {
+    const result = await buildPptxFromRows(rows, fields, base);
+    return {
+      blob: result.blob,
+      name: `${base}.pptx`,
+      size: result.size,
+      kind: 'data',
+      note: result.note,
+      preview: rowsToMarkdown(rows.slice(0, 8), fields),
+    };
+  }
+
   let text = '';
   if (target === 'json') text = JSON.stringify(rows, null, 2);
   else if (target === 'csv') text = rowsToCsv(rows, fields, ',');
@@ -2607,6 +2627,179 @@ async function epubFromHtml(html, title) {
   return { blob, name: `${baseName(title)}.epub`, size: blob.size };
 }
 
+/* =============================================================================
+   POWERPOINT EXPORT (PptxGenJS, loaded only when PPTX is chosen)
+   ========================================================================== */
+
+function pptxText(value) {
+  return String(value == null ? '' : value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .slice(0, 4000);
+}
+
+async function newPptx(title) {
+  const PptxGenJS = await loadPptxEngine();
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_WIDE';
+  pptx.author = 'Convert';
+  pptx.company = 'Convert';
+  pptx.title = pptxText(title) || 'Converted presentation';
+  return pptx;
+}
+
+function pptxCover(pptx, title, subtitle) {
+  const slide = pptx.addSlide();
+  slide.background = { color: '0F172A' };
+  slide.addText(pptxText(title) || 'Converted presentation', {
+    x: 0.75, y: 2.05, w: 11.8, h: 1.3, fontSize: 40, bold: true, color: 'FFFFFF', fit: 'shrink', valign: 'middle',
+  });
+  slide.addText(pptxText(subtitle), {
+    x: 0.78, y: 3.42, w: 11.6, h: 0.5, fontSize: 15, color: '9FB0C7', fit: 'shrink',
+  });
+}
+
+function pptxTextSlide(pptx, title, lines) {
+  const slide = pptx.addSlide();
+  slide.addText(pptxText(title) || 'Overview', {
+    x: 0.6, y: 0.35, w: 12.1, h: 0.72, fontSize: 26, bold: true, color: '0F172A', fit: 'shrink', valign: 'middle',
+  });
+  slide.addText(pptxText(lines.join('\n')), {
+    x: 0.7, y: 1.32, w: 11.95, h: 5.6, fontSize: 17, color: '1F2937', valign: 'top', fit: 'shrink', paraSpaceAfterPt: 9,
+  });
+}
+
+function pptxTableSlide(pptx, title, rows, caption) {
+  const columns = Math.max(1, ...rows.map((row) => row.length));
+  const matrix = rows.map((row, rowIndex) => Array.from({ length: columns }, (_, columnIndex) => {
+    const text = pptxText(row[columnIndex]);
+    return rowIndex === 0
+      ? { text, options: { bold: true, color: 'FFFFFF', fill: { color: '1E3A8A' }, fontSize: 9.5 } }
+      : { text, options: { fontSize: 9 } };
+  }));
+  const slide = pptx.addSlide();
+  slide.addText(pptxText(title) || 'Table', {
+    x: 0.45, y: 0.28, w: 12.4, h: 0.55, fontSize: 22, bold: true, color: '0F172A', fit: 'shrink', valign: 'middle',
+  });
+  if (caption) {
+    slide.addText(pptxText(caption), { x: 0.47, y: 0.82, w: 12.4, h: 0.3, fontSize: 10, color: '64748B' });
+  }
+  slide.addTable(matrix, {
+    x: 0.4, y: caption ? 1.18 : 0.98, w: 12.55, colW: Array(columns).fill(12.55 / columns),
+    border: { pt: 0.5, color: 'D1D5DB' }, fontSize: 9, valign: 'top', margin: 2, autoPage: false,
+  });
+}
+
+function pptxTableChunks(pptx, title, rows, columns, perSlide, captionPrefix) {
+  const header = rows[0].slice(0, columns);
+  const body = rows.slice(1);
+  if (!body.length) {
+    pptxTableSlide(pptx, title, [header], captionPrefix);
+    return;
+  }
+  for (let start = 0; start < body.length; start += perSlide) {
+    const chunk = body.slice(start, start + perSlide);
+    const caption = `${captionPrefix ? captionPrefix + ' · ' : ''}rows ${start + 1}–${start + chunk.length}`;
+    pptxTableSlide(pptx, title, [header, ...chunk], caption);
+  }
+}
+
+async function pptxImageSlide(pptx, title, src) {
+  const size = await loadImageSize(src);
+  if (!size || !size.width || !size.height) return;
+  const slide = pptx.addSlide();
+  slide.addText(pptxText(title) || 'Image', { x: 0.6, y: 0.35, w: 12.1, h: 0.7, fontSize: 26, bold: true, color: '0F172A', fit: 'shrink' });
+  const maxWidth = 11.2;
+  const maxHeight = 5.55;
+  let width = Math.min(maxWidth, size.width / 96);
+  let height = (size.height * width) / size.width;
+  if (height > maxHeight) {
+    width *= maxHeight / height;
+    height = maxHeight;
+  }
+  slide.addImage({ data: src, x: (13.333 - width) / 2, y: 1.2 + (5.9 - height) / 2, w: width, h: height });
+}
+
+async function pptxFinish(pptx) {
+  let output;
+  try {
+    output = await pptx.write({ outputType: 'blob' });
+  } catch (_) {
+    output = await pptx.write({ outputType: 'arraybuffer' });
+  }
+  let blob;
+  if (output instanceof Blob) blob = output;
+  else if (output instanceof ArrayBuffer) blob = new Blob([output], { type: MIME.pptx });
+  else if (output && output.buffer instanceof ArrayBuffer) blob = new Blob([output.buffer], { type: MIME.pptx });
+  else throw new Error('The PowerPoint writer produced no data');
+  if (blob.type !== MIME.pptx) blob = new Blob([blob], { type: MIME.pptx });
+  return { blob, size: blob.size };
+}
+
+async function buildPptxFromBlocks(blocks, title) {
+  const pptx = await newPptx(title);
+  pptxCover(pptx, title, 'Made locally in the browser · editable text and tables');
+  let section = title || 'Overview';
+  let lines = [];
+
+  const flush = () => {
+    if (!lines.length) return;
+    pptxTextSlide(pptx, section, lines);
+    lines = [];
+  };
+
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
+    if (block.tag === 'h1' || block.tag === 'h2') {
+      const text = pptxText(block.text);
+      if (index === 0 && text.toLowerCase() === pptxText(title).toLowerCase()) {
+        section = text;
+        continue;
+      }
+      flush();
+      section = text || section;
+      continue;
+    }
+    if (block.tag === 'table') {
+      flush();
+      const rows = (block.rows || []).slice(0, 61);
+      if (rows.length) {
+        const columns = Math.max(1, Math.min(9, Math.max(...rows.map((row) => row.length))));
+        pptxTableChunks(pptx, section, rows, columns, 8, '');
+      }
+      continue;
+    }
+    if (block.tag === 'img') {
+      flush();
+      await pptxImageSlide(pptx, section, block.src);
+      continue;
+    }
+    let text = pptxText(block.text);
+    if (!text) continue;
+    if (block.tag === 'li') text = '• ' + text;
+    if (block.tag === 'blockquote') text = '“' + text + '”';
+    lines.push(text);
+    if (lines.length >= 6 || lines.join('\n').length > 850) flush();
+  }
+  flush();
+
+  const result = await pptxFinish(pptx);
+  return { ...result, note: 'PowerPoint · editable text and tables' };
+}
+
+async function buildPptxFromRows(rows, fields, title) {
+  const columns = fields.slice(0, 9);
+  const usedRows = rows.slice(0, 240);
+  const pptx = await newPptx(title);
+  pptxCover(pptx, title, `${rows.length} rows · ${fields.length} columns · made locally`);
+  const tableRows = [columns, ...usedRows.map((row) => columns.map((field) => row[field]))];
+  pptxTableChunks(pptx, title, tableRows, columns.length, 9, 'Data');
+  const result = await pptxFinish(pptx);
+  const notes = ['PowerPoint'];
+  if (fields.length > columns.length) notes.push(`first ${columns.length} of ${fields.length} columns`);
+  if (rows.length > usedRows.length) notes.push(`first ${usedRows.length} of ${rows.length} rows`);
+  return { ...result, note: notes.join(' · ') };
+}
+
 async function convertDoc(item, target) {
   const base = baseName(item.name);
   let source;
@@ -2697,6 +2890,18 @@ async function convertDoc(item, target) {
       return { blob, name: `${base}.rtf`, size: blob.size, kind: 'doc', text: rtf, preview: text.slice(0, 900) };
     }
 
+    case 'pptx': {
+      const result = await buildPptxFromBlocks(docBlocksFromHtml(body), title);
+      return {
+        blob: result.blob,
+        name: `${base}.pptx`,
+        size: result.size,
+        kind: 'doc',
+        note: result.note,
+        preview: htmlToPlainText(body).slice(0, 900),
+      };
+    }
+
     default:
       throw new Error(`Unsupported document target: ${target}`);
   }
@@ -2711,6 +2916,7 @@ const ENGINE_URLS = {
   heic: 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/+esm',
   woff2: 'https://cdn.jsdelivr.net/npm/woff2-encoder@2.0.0/+esm',
   sevenZip: 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/+esm',
+  pptx: 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/+esm',
 };
 
 const engineModules = new Map();
@@ -2771,6 +2977,13 @@ async function loadSevenZip() {
   const factory = module.default || module.SevenZip || module;
   if (typeof factory !== 'function') throw new Error('The 7-Zip engine did not load correctly');
   return factory;
+}
+
+async function loadPptxEngine() {
+  const module = await loadEngine('pptx');
+  const PptxGenJS = module.default || module.PptxGenJS || module;
+  if (typeof PptxGenJS !== 'function') throw new Error('The PowerPoint writer did not load correctly');
+  return PptxGenJS;
 }
 
 /* =============================================================================
@@ -3359,6 +3572,7 @@ async function encodeMidiAudio(wavBlob, target, item) {
     m4a: ['-vn', '-c:a', 'aac', '-b:a', '192k'],
     aac: ['-vn', '-c:a', 'aac', '-b:a', '192k'],
     ogg: ['-vn', '-c:a', 'libvorbis', '-q:a', '5'],
+    opus: ['-vn', '-c:a', 'libopus', '-b:a', '128k'],
     flac: ['-vn', '-c:a', 'flac'],
     aiff: ['-vn', '-c:a', 'pcm_s16be'],
   };
@@ -3508,13 +3722,17 @@ async function renderMidiVideo(item, midi, audio, target) {
       }
     }
 
-    const args = ['-framerate', String(fps), '-i', 'frame%05d.jpg', '-i', audioName];
+    const args = ['-framerate', String(fps), '-i', 'frame%05d.jpg'];
+    if (target !== 'gif') args.push('-i', audioName);
     if (target === 'webm') {
       args.push('-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '6', '-crf', '32', '-b:v', '1M', '-c:a', 'libvorbis', '-q:a', '5');
+    } else if (target === 'gif') {
+      args.push('-vf', 'fps=10,scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse', '-loop', '0', '-an', '-t', String(seconds));
     } else {
       args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart');
     }
-    args.push('-shortest', '-y', outputName);
+    if (target !== 'gif') args.push('-shortest');
+    args.push('-y', outputName);
     appendLog(`$ ffmpeg ${args.join(' ')}`);
     const code = await ffmpeg.exec(args);
     if (code !== 0) throw new Error(`ffmpeg exited with code ${code} while making the video`);
@@ -3527,7 +3745,9 @@ async function renderMidiVideo(item, midi, audio, target) {
       name: `${baseName(item.name)}.${target}`,
       size: blob.size,
       kind: 'av',
-      note: `${width}×${height} · ${fps} fps${midi.duration > MIDI_VIDEO_SECONDS ? ` · first ${MIDI_VIDEO_SECONDS}s` : ''}`,
+      note: target === 'gif'
+        ? `720 px wide · 10 fps · no audio${midi.duration > MIDI_VIDEO_SECONDS ? ` · first ${MIDI_VIDEO_SECONDS}s` : ''}`
+        : `${width}×${height} · ${fps} fps${midi.duration > MIDI_VIDEO_SECONDS ? ` · first ${MIDI_VIDEO_SECONDS}s` : ''}`,
     };
   } finally {
     state.currentId = null;
@@ -3558,30 +3778,34 @@ async function convertMidi(item, target) {
       note: `${midi.noteCount} notes · ${midi.tracks.length} tracks${audio.truncated ? ` · first ${MIDI_MAX_SECONDS / 60} min` : ''}`,
     };
   }
-  if (target === 'mp4' || target === 'webm') {
+  if (target === 'mp4' || target === 'webm' || target === 'gif') {
     return renderMidiVideo(item, midi, audio, target);
   }
   return encodeMidiAudio(audio.blob, target, item);
 }
 
-async function gzipResult(item) {
+async function gzipBlob(blob) {
   if (typeof CompressionStream !== 'function') {
     throw new Error('This browser cannot create GZIP files — Chrome, Edge, Firefox 113+ or Safari 16.4+ are required');
   }
   try {
-    const stream = item.file.stream().pipeThrough(new CompressionStream('gzip'));
+    const stream = blob.stream().pipeThrough(new CompressionStream('gzip'));
     const buffer = await new Response(stream).arrayBuffer();
-    const blob = new Blob([buffer], { type: MIME.gz });
-    return {
-      blob,
-      name: `${item.name}.gz`,
-      size: blob.size,
-      kind: 'archive',
-      note: `${fmtBytes(item.size)} → ${fmtBytes(blob.size)}`,
-    };
+    return new Blob([buffer], { type: MIME.gz });
   } catch (err) {
     throw new Error('GZIP compression failed: ' + (err && err.message ? err.message : err));
   }
+}
+
+async function gzipResult(item) {
+  const blob = await gzipBlob(item.file);
+  return {
+    blob,
+    name: `${item.name}.gz`,
+    size: blob.size,
+    kind: 'archive',
+    note: `${fmtBytes(item.size)} → ${fmtBytes(blob.size)}`,
+  };
 }
 
 async function convertCompressed(item, target) {
@@ -3626,6 +3850,43 @@ function subtitleSeconds(value) {
 function parseSubtitles(text, ext) {
   const source = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const cues = [];
+
+  if (ext === 'lrc') {
+    const timed = [];
+    for (const line of source.split('\n')) {
+      const stamps = Array.from(line.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g));
+      if (!stamps.length) continue;
+      const body = line.replace(/\[[^\]]*\]/g, '').trim();
+      if (!body) continue;
+      for (const stamp of stamps) {
+        const minutes = Number(stamp[1]);
+        const seconds = Number(stamp[2]);
+        const fraction = Number((stamp[3] || '0').padEnd(3, '0').slice(0, 3)) / 1000;
+        timed.push({ start: minutes * 60 + seconds + fraction, text: body });
+      }
+    }
+    timed.sort((a, b) => a.start - b.start);
+    return timed.map((entry, index) => {
+      const next = timed[index + 1];
+      const inferred = next && next.start > entry.start ? Math.min(next.start, entry.start + 10) : entry.start + 4;
+      return { start: entry.start, end: inferred, text: entry.text };
+    });
+  }
+
+  if (ext === 'sbv') {
+    for (const block of source.split(/\n{2,}/)) {
+      const lines = block.split('\n').filter((line) => line.trim());
+      const timingIndex = lines.findIndex((line) => /^\d{1,2}:\d{2}:\d{2}\.\d{1,3},\d{1,2}:\d{2}:\d{2}\.\d{1,3}$/.test(line.trim()));
+      if (timingIndex < 0) continue;
+      const [from, to] = lines[timingIndex].split(',');
+      const start = subtitleSeconds(from);
+      const end = subtitleSeconds(to);
+      const body = lines.slice(timingIndex + 1).join('\n').trim();
+      if (Number.isFinite(start) && Number.isFinite(end) && body) cues.push({ start, end, text: body });
+    }
+    return cues;
+  }
+
   if (ext === 'ass' || ext === 'ssa') {
     const section = source.split(/\[Events\]/i)[1] || '';
     const formatLine = /^Format:\s*(.+)$/im.exec(section);
@@ -3673,6 +3934,20 @@ function subtitleStamp(seconds, comma = false) {
 
 function serializeSubtitles(cues, target, title) {
   if (target === 'txt') return cues.map((cue) => cue.text).join('\n\n');
+  if (target === 'lrc') {
+    const lrcStamp = (value) => {
+      const total = Math.max(0, Number(value) || 0);
+      const minutes = Math.floor(total / 60);
+      const seconds = Math.floor(total % 60);
+      const centis = Math.min(99, Math.round((total - Math.floor(total)) * 100));
+      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+    };
+    return cues.map((cue) => `[${lrcStamp(cue.start)}]${cue.text.replace(/\n/g, ' / ')}`).join('\n') + '\n';
+  }
+  if (target === 'sbv') {
+    const sbvStamp = (value) => subtitleStamp(value).replace(/^00:/, '0:');
+    return cues.map((cue, index) => `${index + 1}\n${sbvStamp(cue.start)},${sbvStamp(cue.end)}\n${cue.text}`).join('\n\n') + '\n';
+  }
   if (target === 'srt') {
     return cues.map((cue, index) => `${index + 1}\n${subtitleStamp(cue.start, true)} --> ${subtitleStamp(cue.end, true)}\n${cue.text}`).join('\n\n') + '\n';
   }
@@ -4011,11 +4286,13 @@ async function convertArchive(item, target) {
     return { blob, name: `${baseName(item.name)}.zip`, size: blob.size, kind: 'archive', preview: `${files.length} entries recompressed locally` };
   }
 
-  if (target === 'tar') {
+  if (target === 'tar' || target === 'targz') {
     const loaded = [];
     for (const entry of files) loaded.push({ name: entry.name, bytes: await archiveEntryBytes(entry) });
-    const blob = buildTar(loaded);
-    return { blob, name: `${baseName(item.name)}.tar`, size: blob.size, kind: 'archive', preview: `${files.length} entries packed as TAR` };
+    const tar = buildTar(loaded);
+    const blob = target === 'targz' ? await gzipBlob(tar) : tar;
+    const suffix = target === 'targz' ? '.tar.gz' : '.tar';
+    return { blob, name: `${baseName(item.name)}${suffix}`, size: blob.size, kind: 'archive', preview: `${files.length} entries packed as ${target === 'targz' ? 'TAR.GZ' : 'TAR'}` };
   }
 
   if (target === '7z') {

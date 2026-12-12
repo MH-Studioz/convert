@@ -10,20 +10,20 @@ https://mh-studioz.github.io/convert/
 | Category | What you can do |
 | --- | --- |
 | Images | PNG, JPG, WebP, AVIF, SVG, ICO, BMP, TIFF, PDF, Base64 and GZIP output; PNG, JPG, WebP, AVIF, HEIC/HEIF, SVG, ICO, GIF, BMP and TIFF input; resize by max width; quality control |
-| MIDI | Parse `.mid` / `.midi` files (tempo, tracks, notes, instruments), preview length and note count, render with a built-in synth to WAV, MP3, OGG or M4A |
-| MIDI video | Render the synth audio with a scrolling piano-roll and waveform visualiser to MP4 or WebM (960×540, 15 fps, first 30 s), with progress and cancel |
-| Data | CSV/TSV, JSON, YAML, XML, NDJSON, XLSX, ODS and PPTX input; JSON, CSV, TSV, YAML, XML, NDJSON, XLSX, ODS, Markdown, SQL, HTML and Base64 output |
-| Documents | Markdown, TXT, HTML, DOCX, PDF, EPUB, RTF and ODT input; DOCX, PDF, EPUB, RTF, ODT, HTML, TXT and Markdown output |
+| MIDI | Parse `.mid` / `.midi` files (tempo, tracks, notes, instruments), preview length and note count, render with a built-in synth to WAV, MP3, OGG, M4A, FLAC or OPUS |
+| MIDI video | Render the synth audio with a scrolling piano-roll and waveform visualiser to MP4/WebM at 960×540 or animated GIF at 720 px (first 30 s), with progress and cancel |
+| Data | CSV/TSV, JSON, YAML, XML, NDJSON, XLSX, ODS and PPTX input; JSON, CSV, TSV, YAML, XML, NDJSON, XLSX, ODS, PPTX, Markdown, SQL, HTML and Base64 output |
+| Documents | Markdown, TXT, HTML, DOCX, PDF, EPUB, RTF and ODT input; DOCX, PDF, EPUB, RTF, ODT, PPTX, HTML, TXT and Markdown output |
 | Audio | MP3, M4A, AAC, WAV, FLAC, AIFF, OGG and OPUS (ffmpeg.wasm) |
 | Video | MP4, MOV, WebM, MKV and animated GIF (ffmpeg.wasm) |
-| Subtitles | SRT, VTT and ASS/SSA in and out; plain-text transcripts |
+| Subtitles | SRT, VTT, ASS/SSA, LRC and SBV in and out; plain-text transcripts |
 | Fonts | TTF, OTF and WOFF2 in and out; WOFF2 compression and decompression; font family and style preview |
-| Archives | ZIP, TAR and 7Z: inspect entries, extract, and repack between formats; gzip and un-gzip any file |
+| Archives | ZIP, TAR, TAR.GZ and 7Z: inspect entries, extract, and repack between formats; gzip and un-gzip any file |
 | Any file | SHA-256 / SHA-512 hashes, Base64 data URI, GZIP |
 | Tools | Spreadsheet/text converter, 19-category unit converter with search, colour converter, conversion log |
 | Workflow | Batch queue, per-file or batch conversion, progress bars, cancel, drag-and-drop, paste from clipboard, dark/light theme |
 
-DOCX export writes real Word tables and embedded images, and imports use mammoth so headings, tables and images survive round trips. PDF import uses pdf.js; scanned PDFs without a text layer are reported as such (no OCR). EPUB, ODT and RTF import and export cover headings, paragraphs, tables (ODT/EPUB), lists and inline text; complex page layout is flattened.
+DOCX export writes real Word tables and embedded images, and imports use mammoth so headings, tables and images survive round trips. PDF import uses pdf.js; scanned PDFs without a text layer are reported as such (no OCR). EPUB, ODT and RTF import and export cover headings, paragraphs, tables (ODT/EPUB), lists and inline text; complex page layout is flattened. PPTX export builds editable slides from document headings, paragraphs, tables and images, or one data table per slide from CSV/JSON/XLSX input.
 
 MIDI is parsed locally (Standard MIDI File format 0/1, tempo maps, running status, meta events) and rendered by a small oscillator synth. No soundfont, sample library or network request is needed. The visualiser draws each frame on a canvas, feeds the frames to ffmpeg.wasm as an image sequence, and yields to the browser between frames so the page stays responsive. Long MIDI files are limited to 180 seconds of audio and 30 seconds of video.
 
@@ -33,14 +33,14 @@ The unit converter has 19 categories: length, mass, area, volume, temperature, s
 
 There is no backend, no analytics, no cookies and no account. Files never leave the tab; conversion history is text metadata kept in `localStorage` and can be cleared from the UI. Conversion engines load from public CDNs, so those requests are the only network traffic. Files are never sent anywhere: every engine reads the file through the browser File API.
 
-Large or rare engines (HEIC decoder, AVIF encoder, WOFF2 codec, 7-Zip) are loaded on demand with a dynamic import only when a conversion needs them. They are not part of the first page load.
+Large or rare engines (HEIC decoder, AVIF encoder, WOFF2 codec, 7-Zip, PowerPoint writer) are loaded on demand with a dynamic import only when a conversion needs them. They are not part of the first page load.
 
 ## Offline use
 
 Convert is an installable PWA. After the first online visit, a service worker caches the app shell and every conversion engine, so it opens and works offline. Use the browser's **Install** action (or **Add to Home Screen**) for a standalone window.
 
 - Images, MIDI, data, documents, subtitles and hashing work fully offline after the first load.
-- On-demand engines (HEIC, AVIF, WOFF2, 7-Zip) are added to the service-worker cache when they first load, so they also work offline afterward.
+- On-demand engines (HEIC, AVIF, WOFF2, 7-Zip, PowerPoint) are added to the service-worker cache when they first load, so they also work offline afterward.
 - Audio/video and archive conversion with 7-Zip also need their first online run: ffmpeg's ~32 MB core and the 7-Zip WASM are cached then.
 - Updates are fetched in the background on the next online load; a reload picks up a new version.
 
@@ -92,6 +92,7 @@ All client-side, loaded from jsDelivr and pinned by version:
 - [@jsquash/avif](https://github.com/jamsinclair/jSquash) — AVIF encode fallback (on demand)
 - [woff2-encoder](https://github.com/fontello/woff2-encoder) — WOFF2 compress/decompress (on demand)
 - [7z-wasm](https://github.com/nnsee/7z-wasm) — 7Z archives (on demand)
+- [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) — PowerPoint export (on demand)
 - [Lucide](https://lucide.dev/) — icons
 
 ## Known limits
@@ -101,9 +102,9 @@ All client-side, loaded from jsDelivr and pinned by version:
 - DOCX/PDF export covers common structure (headings, paragraphs, lists, tables, images); complex Word/PDF layout is flattened.
 - No OCR for scanned PDFs, and no RAW image decoding beyond what the browser provides.
 - HEIC/HEIF **input** is supported by an on-demand WASM decoder. HEIC **output** is not: browsers have no HEIC encoder and the available WASM decoders are decode-only. Use AVIF or WebP for modern compressed images.
-- PPTX import extracts text per slide. PPTX export is not implemented; use ODS/XLSX for tables and DOCX/PDF for documents.
+- PPTX import extracts text per slide. PPTX export writes editable slides with text, tables and images, but complex layouts are flattened. A large data table is limited to the first 9 columns and 240 rows; a document table is limited to 60 rows.
 - OTF export repackages TrueType outlines with the `.otf` extension. Fonts with CFF outlines can go to OTF or WOFF2, but cannot be rebuilt as TTF.
-- 7Z support and HEIC/AVIF/WOFF2 codecs are downloaded on first use, so the first conversion needs a network connection.
+- PPTX output, 7Z support and HEIC/AVIF/WOFF2 codecs are downloaded on first use, so the first conversion needs a network connection.
 - Font WOFF2 compression is CPU-heavy for large fonts and runs on the main thread; the page may pause briefly on a very large font.
 - Format support ultimately depends on the browser's Canvas encoders and WebAssembly support (current Chrome, Edge, Firefox and Safari).
 

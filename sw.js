@@ -2,7 +2,7 @@
    Caches the app shell and conversion engines so the app keeps working
    without a network connection after the first visit. */
 
-const VERSION = 'convert-v2';
+const VERSION = 'convert-v3';
 const CACHE = `convert-runtime-${VERSION}`;
 
 const SHELL = [
