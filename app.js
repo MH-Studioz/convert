@@ -171,6 +171,7 @@ function toast(message, kind = 'info') {
 const HISTORY_KEY = 'convert.history.v1';
 const MAX_FFMPEG_BYTES = 350 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 500;
+const ALL_SHEETS = '__all__';
 
 const CDN = {
   ffmpegWorker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js',
@@ -570,6 +571,8 @@ function makeItem(file) {
     hash: null,
     meta: {},
     entries: null,
+    sheets: null,
+    sheet: null,
     mediaKind: MIDI_EXTS.has(ext) ? 'midi' : AUDIO_EXTS.has(ext) ? 'audio' : category === 'av' ? 'video' : null,
   };
   item.target = defaultTarget(item);
@@ -627,6 +630,14 @@ async function probeMeta(item) {
         item.meta.height = bitmap.height;
         if (typeof bitmap.close === 'function') bitmap.close();
       }
+    } else if (isWorkbookItem(item)) {
+      if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
+      const workbook = XLSX.read(await item.file.arrayBuffer(), { bookSheets: true });
+      item.sheets = Array.isArray(workbook.SheetNames) ? workbook.SheetNames.slice() : [];
+      if (item.sheets.length) {
+        item.sheet = item.sheets[0];
+        item.meta.sheets = item.sheets.length;
+      }
     } else if (item.category === 'av' && MIDI_EXTS.has(item.ext)) {
       const midi = await parseMidi(item);
       item.meta.duration = midi.duration;
@@ -683,6 +694,7 @@ function metaLine(item) {
   if (item.meta.notes) parts.push(`${item.meta.notes} notes`);
   if (item.meta.tracks) parts.push(`${item.meta.tracks} tracks`);
   if (item.meta.tempo) parts.push(`${Math.round(item.meta.tempo)} BPM`);
+  if (item.meta.sheets) parts.push(`${item.meta.sheets} sheet${item.meta.sheets === 1 ? '' : 's'}`);
   return parts;
 }
 
@@ -759,6 +771,7 @@ function fileCardHtml(item) {
         </div>
       </div>
 
+      ${sheetPickerHtml(item)}
       ${statusBlock(item)}
       ${done ? resultBlock(item) : ''}
       ${item.hash ? hashBlock(item) : ''}
@@ -773,6 +786,27 @@ function fileCardHtml(item) {
         </div>
       </div>
     </article>`;
+}
+
+function sheetPickerHtml(item) {
+  if (!item.sheets || !item.sheets.length) return '';
+  const all = item.sheet === ALL_SHEETS;
+  let hint = '';
+  if (['gzip', 'base64', 'sha256'].includes(item.target)) hint = 'This target uses the whole file, not one sheet';
+  else if (all) {
+    if (item.target === 'xlsx' || item.target === 'ods') hint = 'All sheets → one workbook';
+    else if (item.target === 'pptx') hint = 'All sheets → one slide deck';
+    else hint = 'All sheets → ZIP, one file per sheet';
+  }
+  return `
+    <div class="fc-sheet">
+      <label class="targets-label" for="sheet-${item.id}">Sheet</label>
+      <select id="sheet-${item.id}" class="select fc-sheet-select" data-act="sheet" aria-label="Choose a sheet to convert">
+        ${item.sheets.map((name) => `<option value="${escapeHtml(name)}" ${name === item.sheet ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
+        ${item.sheets.length > 1 ? `<option value="${ALL_SHEETS}" ${all ? 'selected' : ''}>All sheets (${item.sheets.length})</option>` : ''}
+      </select>
+      ${hint ? `<span class="fc-sheet-hint">${escapeHtml(hint)}</span>` : ''}
+    </div>`;
 }
 
 function statusBlock(item) {
@@ -1604,6 +1638,10 @@ function normalizeJson(value) {
   return normalizeRows(normalized);
 }
 
+function isWorkbookItem(item) {
+  return Boolean(item && item.category === 'data' && ['xlsx', 'xls', 'ods'].includes(item.ext));
+}
+
 async function readTable(item) {
   if (!window.Papa) throw new Error('PapaParse is unavailable — check your connection and reload');
   const ext = item.ext;
@@ -1674,12 +1712,44 @@ async function readTable(item) {
     if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
     const workbook = XLSX.read(await item.file.arrayBuffer());
     if (!workbook.SheetNames.length) throw new Error('This workbook contains no sheets');
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+    const sheetName = workbook.SheetNames.includes(item.sheet) ? item.sheet : workbook.SheetNames[0];
+    const sheet = workbook.Sheets[sheetName];
+    const rows = sheet ? XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false }) : [];
     return normalizeRows(rows);
   }
 
   throw new Error('Unsupported spreadsheet format');
+}
+
+async function readWorkbookTables(item) {
+  if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
+  const workbook = XLSX.read(await item.file.arrayBuffer());
+  const names = Array.isArray(workbook.SheetNames) ? workbook.SheetNames : [];
+  if (!names.length) throw new Error('This workbook contains no sheets');
+
+  if (!item.sheets || !item.sheets.length) {
+    item.sheets = names.slice();
+    item.meta.sheets = names.length;
+    item.sheet = names[0];
+    if (names.length > 1) {
+      renderQueue();
+      throw new Error('This workbook has several sheets — choose a sheet or All sheets, then convert again');
+    }
+  }
+
+  const selected = item.sheet === ALL_SHEETS ? names : [names.includes(item.sheet) ? item.sheet : names[0]];
+  return selected.map((name) => {
+    const worksheet = workbook.Sheets[name];
+    const rows = worksheet ? XLSX.utils.sheet_to_json(worksheet, { defval: '', raw: false }) : [];
+    const table = normalizeRows(rows);
+    return { name, rows: table.rows, fields: table.fields };
+  });
+}
+
+async function readTables(item) {
+  if (isWorkbookItem(item)) return readWorkbookTables(item);
+  const table = await readTable(item);
+  return [{ name: baseName(item.name), rows: table.rows, fields: table.fields }];
 }
 
 function rowsToCsv(rows, fields, delimiter) {
@@ -1825,19 +1895,131 @@ function valueToXml(value, rootName = 'data') {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<${root}>\n${body}\n</${root}>\n`;
 }
 
+function safeSheetFile(value) {
+  return String(value || 'sheet')
+    .replace(/[\\/:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60) || 'sheet';
+}
+
+function uniqueSheetName(value, used) {
+  const clean = String(value || 'Sheet')
+    .replace(/[\[\]:*?\/\\]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 31) || 'Sheet';
+  let name = clean;
+  let index = 2;
+  while (used.has(name.toLowerCase())) {
+    const suffix = ` (${index})`;
+    name = clean.slice(0, 31 - suffix.length) + suffix;
+    index += 1;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
+function dataTextFor(rows, fields, target, label) {
+  const title = label || 'data';
+  if (target === 'json') return JSON.stringify(rows, null, 2);
+  if (target === 'csv') return rowsToCsv(rows, fields, ',');
+  if (target === 'tsv') return rowsToCsv(rows, fields, '\t');
+  if (target === 'yaml') return toYaml(rows);
+  if (target === 'xml') return rowsToXml(rows, fields, title);
+  if (target === 'ndjson') return rows.map((row) => JSON.stringify(row)).join('\n');
+  if (target === 'md') return rowsToMarkdown(rows, fields);
+  if (target === 'sql') return rowsToSql(rows, fields, slugify(title) || 'imported_data');
+  if (target === 'html') return rowsToHtml(rows, fields, title);
+  throw new Error('Unsupported data target');
+}
+
+function sheetSummary(tables) {
+  return tables.map((table) => `${table.name} — ${table.rows.length} row${table.rows.length === 1 ? '' : 's'}`).join('\n');
+}
+
+async function convertAllSheets(item, target, tables, base) {
+  const usable = tables.filter((table) => table.rows.length);
+  if (!usable.length) throw new Error('No data rows were found in any sheet');
+  const emptyCount = tables.length - usable.length;
+  const preview = sheetSummary(tables);
+
+  if (target === 'xlsx' || target === 'ods') {
+    if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
+    const workbook = XLSX.utils.book_new();
+    const used = new Set();
+    for (const table of tables) {
+      const fields = table.fields.length ? table.fields : ['value'];
+      const worksheet = table.rows.length
+        ? XLSX.utils.json_to_sheet(table.rows, { header: fields })
+        : XLSX.utils.aoa_to_sheet([]);
+      if (table.rows.length) worksheet['!cols'] = fields.map((field) => ({ wch: clamp(String(field).length + 4, 10, 42) }));
+      XLSX.utils.book_append_sheet(workbook, worksheet, uniqueSheetName(table.name, used));
+    }
+    const buffer = XLSX.write(workbook, { bookType: target === 'ods' ? 'ods' : 'xlsx', type: 'array' });
+    const blob = new Blob([buffer], { type: MIME[target] });
+    return {
+      blob,
+      name: `${base}-all-sheets.${target}`,
+      size: blob.size,
+      kind: 'data',
+      note: `${tables.length} sheets · one workbook`,
+      preview,
+    };
+  }
+
+  if (target === 'pptx') {
+    const result = await buildPptxFromSheetTables(usable, base);
+    return {
+      blob: result.blob,
+      name: `${base}-all-sheets.pptx`,
+      size: result.size,
+      kind: 'data',
+      note: `${result.note}${emptyCount ? ` · ${emptyCount} empty skipped` : ''}`,
+      preview,
+    };
+  }
+
+  if (!window.JSZip) throw new Error('JSZip is unavailable — check your connection and reload');
+  const zip = new JSZip();
+  const used = new Set();
+  for (const table of usable) {
+    const fields = table.fields.length ? table.fields : ['value'];
+    const suffix = OUT_EXT[target] || target;
+    const name = uniqueName(`${base}-${safeSheetFile(table.name)}.${suffix}`, used);
+    zip.file(name, dataTextFor(table.rows, fields, target, table.name));
+  }
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  return {
+    blob,
+    name: `${base}-all-sheets.zip`,
+    size: blob.size,
+    kind: 'data',
+    note: `${usable.length} sheet${usable.length === 1 ? '' : 's'} · ZIP${emptyCount ? ` · ${emptyCount} empty skipped` : ''}`,
+    preview,
+  };
+}
+
 async function convertData(item, target) {
-  const table = await readTable(item);
-  if (!table.rows.length) throw new Error('No data rows were found in this file');
+  const base = baseName(item.name);
+  const tables = await readTables(item);
+  if (item.sheet === ALL_SHEETS && tables.length > 1) {
+    return convertAllSheets(item, target, tables, base);
+  }
+  const table = tables[0];
+  if (!table.rows.length) {
+    throw new Error(isWorkbookItem(item) ? `Sheet “${table.name}” has no data rows` : 'No data rows were found in this file');
+  }
   const fields = table.fields.length ? table.fields : ['value'];
   const rows = table.rows;
-  const base = baseName(item.name);
+  const workbookSheetName = isWorkbookItem(item) ? uniqueSheetName(table.name, new Set()) : 'Converted';
 
   if (target === 'xlsx') {
     if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
     const worksheet = XLSX.utils.json_to_sheet(rows, { header: fields });
     worksheet['!cols'] = fields.map((field) => ({ wch: clamp(String(field).length + 4, 10, 42) }));
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Converted');
+    XLSX.utils.book_append_sheet(workbook, worksheet, workbookSheetName);
     const buffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([buffer], { type: MIME.xlsx });
     return {
@@ -1853,7 +2035,7 @@ async function convertData(item, target) {
     if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
     const worksheet = XLSX.utils.json_to_sheet(rows, { header: fields });
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Converted');
+    XLSX.utils.book_append_sheet(workbook, worksheet, workbookSheetName);
     const buffer = XLSX.write(workbook, { bookType: 'ods', type: 'array' });
     const blob = new Blob([buffer], { type: MIME.ods });
     return { blob, name: `${base}.ods`, size: blob.size, kind: 'data', preview: rowsToMarkdown(rows.slice(0, 8), fields) };
@@ -1871,18 +2053,7 @@ async function convertData(item, target) {
     };
   }
 
-  let text = '';
-  if (target === 'json') text = JSON.stringify(rows, null, 2);
-  else if (target === 'csv') text = rowsToCsv(rows, fields, ',');
-  else if (target === 'tsv') text = rowsToCsv(rows, fields, '\t');
-  else if (target === 'yaml') text = toYaml(rows);
-  else if (target === 'xml') text = rowsToXml(rows, fields, base);
-  else if (target === 'ndjson') text = rows.map((row) => JSON.stringify(row)).join('\n');
-  else if (target === 'md') text = rowsToMarkdown(rows, fields);
-  else if (target === 'sql') text = rowsToSql(rows, fields, slugify(base) || 'imported_data');
-  else if (target === 'html') text = rowsToHtml(rows, fields, base);
-  else throw new Error('Unsupported data target');
-
+  const text = dataTextFor(rows, fields, target, base);
   const blob = new Blob([text], { type: MIME[target] || 'text/plain' });
   return {
     blob,
@@ -2798,6 +2969,24 @@ async function buildPptxFromRows(rows, fields, title) {
   if (fields.length > columns.length) notes.push(`first ${columns.length} of ${fields.length} columns`);
   if (rows.length > usedRows.length) notes.push(`first ${usedRows.length} of ${rows.length} rows`);
   return { ...result, note: notes.join(' · ') };
+}
+
+async function buildPptxFromSheetTables(tables, title) {
+  const pptx = await newPptx(title);
+  pptxCover(pptx, title, `${tables.length} sheet${tables.length === 1 ? '' : 's'} · made locally`);
+  let cropped = false;
+  for (const table of tables) {
+    const fields = table.fields.length ? table.fields : ['value'];
+    const columns = Math.min(9, fields.length);
+    if (fields.length > columns) cropped = true;
+    const rows = [
+      fields.slice(0, columns),
+      ...table.rows.map((row) => fields.slice(0, columns).map((field) => row[field])),
+    ];
+    pptxTableChunks(pptx, table.name || 'Sheet', rows, columns, 9, '');
+  }
+  const result = await pptxFinish(pptx);
+  return { ...result, note: `PowerPoint · ${tables.length} sheets${cropped ? ' · first 9 columns' : ''}` };
 }
 
 async function convertDoc(item, target) {
@@ -5380,6 +5569,27 @@ function bindQueue() {
       default:
         break;
     }
+  });
+
+  list.addEventListener('change', (event) => {
+    const select = event.target.closest('select[data-act="sheet"]');
+    if (!select) return;
+    const card = select.closest('.file-card');
+    if (!card) return;
+    const item = state.items.find((entry) => entry.id === card.dataset.id);
+    if (!item) return;
+    if (state.busy) {
+      toast('Wait for the current conversion to finish', 'warn');
+      renderQueue();
+      return;
+    }
+    if (item.result && item.result.url) URL.revokeObjectURL(item.result.url);
+    item.sheet = select.value;
+    item.status = 'queued';
+    item.result = null;
+    item.error = null;
+    item.progress = 0;
+    renderQueue();
   });
 }
 

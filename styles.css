@@ -822,6 +822,37 @@ kbd {
   color: var(--text-tertiary);
 }
 
+.fc-sheet {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fc-sheet .select {
+  width: auto;
+  max-width: min(300px, 100%);
+  padding: 0.32rem 1.7rem 0.32rem 0.55rem;
+  font-size: 0.72rem;
+}
+
+.fc-sheet-hint {
+  font-size: 0.68rem;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 560px) {
+  .fc-sheet {
+    align-items: flex-start;
+  }
+
+  .fc-sheet .select {
+    width: 100%;
+    max-width: none;
+  }
+}
+
 .pills {
   display: flex;
   flex-wrap: wrap;

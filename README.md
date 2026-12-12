@@ -12,7 +12,7 @@ https://mh-studioz.github.io/convert/
 | Images | PNG, JPG, WebP, AVIF, SVG, ICO, BMP, TIFF, PDF, Base64 and GZIP output; PNG, JPG, WebP, AVIF, HEIC/HEIF, SVG, ICO, GIF, BMP and TIFF input; resize by max width; quality control |
 | MIDI | Parse `.mid` / `.midi` files (tempo, tracks, notes, instruments), preview length and note count, render with a built-in synth to WAV, MP3, OGG, M4A, FLAC or OPUS |
 | MIDI video | Render the synth audio with a scrolling piano-roll and waveform visualiser to MP4/WebM at 960×540 or animated GIF at 720 px (first 30 s), with progress and cancel |
-| Data | CSV/TSV, JSON, YAML, XML, NDJSON, XLSX, ODS and PPTX input; JSON, CSV, TSV, YAML, XML, NDJSON, XLSX, ODS, PPTX, Markdown, SQL, HTML and Base64 output |
+| Data | CSV/TSV, JSON, YAML, XML, NDJSON, XLSX, ODS and PPTX input, with a sheet picker and all-sheets export; JSON, CSV, TSV, YAML, XML, NDJSON, XLSX, ODS, PPTX, Markdown, SQL, HTML and Base64 output |
 | Documents | Markdown, TXT, HTML, DOCX, PDF, EPUB, RTF and ODT input; DOCX, PDF, EPUB, RTF, ODT, PPTX, HTML, TXT and Markdown output |
 | Audio | MP3, M4A, AAC, WAV, FLAC, AIFF, OGG and OPUS (ffmpeg.wasm) |
 | Video | MP4, MOV, WebM, MKV and animated GIF (ffmpeg.wasm) |
@@ -23,7 +23,7 @@ https://mh-studioz.github.io/convert/
 | Tools | Spreadsheet/text converter, 19-category unit converter with search, colour converter, conversion log |
 | Workflow | Batch queue, per-file or batch conversion, progress bars, cancel, drag-and-drop, paste from clipboard, dark/light theme |
 
-DOCX export writes real Word tables and embedded images, and imports use mammoth so headings, tables and images survive round trips. PDF import uses pdf.js; scanned PDFs without a text layer are reported as such (no OCR). EPUB, ODT and RTF import and export cover headings, paragraphs, tables (ODT/EPUB), lists and inline text; complex page layout is flattened. PPTX export builds editable slides from document headings, paragraphs, tables and images, or one data table per slide from CSV/JSON/XLSX input.
+Workbook input lists every sheet. Choose one sheet, or choose All sheets for one workbook (XLSX/ODS), one slide deck (PPTX), or a ZIP with one file per sheet (the text formats). Empty sheets stay in workbook output and are skipped in ZIP/deck output. DOCX export writes real Word tables and embedded images, and imports use mammoth so headings, tables and images survive round trips. PDF import uses pdf.js; scanned PDFs without a text layer are reported as such (no OCR). EPUB, ODT and RTF import and export cover headings, paragraphs, tables (ODT/EPUB), lists and inline text; complex page layout is flattened. PPTX export builds editable slides from document headings, paragraphs, tables and images, or one data table per slide from CSV/JSON/XLSX input.
 
 MIDI is parsed locally (Standard MIDI File format 0/1, tempo maps, running status, meta events) and rendered by a small oscillator synth. No soundfont, sample library or network request is needed. The visualiser draws each frame on a canvas, feeds the frames to ffmpeg.wasm as an image sequence, and yields to the browser between frames so the page stays responsive. Long MIDI files are limited to 180 seconds of audio and 30 seconds of video.
 
