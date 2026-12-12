@@ -179,11 +179,19 @@ const CDN = {
   pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
 };
 
-const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'bmp', 'svg', 'ico', 'gif', 'avif']);
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'bmp', 'svg', 'ico', 'gif', 'avif', 'heic', 'heif']);
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'ogv', 'wmv', 'flv']);
-const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'wma', 'aif', 'aiff']);
-const DATA_EXTS = new Set(['csv', 'tsv', 'json', 'xlsx', 'xls', 'ods', 'yaml', 'yml', 'xml', 'ndjson', 'jsonl']);
-const DOC_EXTS = new Set(['md', 'markdown', 'txt', 'html', 'htm', 'docx', 'pdf']);
+const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac', 'flac', 'opus', 'wma', 'aif', 'aiff', 'mid', 'midi']);
+const DATA_EXTS = new Set(['csv', 'tsv', 'json', 'xlsx', 'xls', 'ods', 'yaml', 'yml', 'xml', 'ndjson', 'jsonl', 'pptx']);
+const DOC_EXTS = new Set(['md', 'markdown', 'txt', 'html', 'htm', 'docx', 'pdf', 'epub', 'rtf', 'odt']);
+const SUB_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa']);
+const FONT_EXTS = new Set(['ttf', 'otf', 'woff2']);
+const ARCHIVE_EXTS = new Set(['zip', 'tar', '7z']);
+const MIDI_EXTS = new Set(['mid', 'midi']);
+const MAX_MIDI_BYTES = 8 * 1024 * 1024;
+const MIDI_MAX_SECONDS = 180;
+const MIDI_VIDEO_SECONDS = 30;
+const MIDI_VIDEO_FPS = 15;
 
 const MIME = {
   png: 'image/png',
@@ -193,6 +201,10 @@ const MIME = {
   bmp: 'image/bmp',
   tiff: 'image/tiff',
   gif: 'image/gif',
+  avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  svg: 'image/svg+xml',
   pdf: 'application/pdf',
   json: 'application/json',
   csv: 'text/csv',
@@ -206,6 +218,20 @@ const MIME = {
   html: 'text/html',
   txt: 'text/plain',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  epub: 'application/epub+zip',
+  rtf: 'application/rtf',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  srt: 'application/x-subrip',
+  vtt: 'text/vtt',
+  ass: 'text/x-ssa',
+  ssa: 'text/x-ssa',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  woff2: 'font/woff2',
+  midi: 'audio/midi',
+  mid: 'audio/midi',
   mp3: 'audio/mpeg',
   m4a: 'audio/mp4',
   aac: 'audio/aac',
@@ -219,6 +245,8 @@ const MIME = {
   webm: 'video/webm',
   mkv: 'video/x-matroska',
   zip: 'application/zip',
+  tar: 'application/x-tar',
+  '7z': 'application/x-7z-compressed',
   gz: 'application/gzip',
   base64: 'text/plain',
   sha256: 'text/plain',
@@ -233,6 +261,8 @@ const CATEGORY_ICON = {
   doc: 'file-text',
   archive: 'archive',
   compressed: 'archive',
+  subtitle: 'captions',
+  font: 'type',
   other: 'file',
 };
 
@@ -243,6 +273,8 @@ const CATEGORY_LABEL = {
   doc: 'Document',
   archive: 'Archive',
   compressed: 'Compressed',
+  subtitle: 'Subtitle',
+  font: 'Font',
   other: 'File',
 };
 
@@ -254,6 +286,8 @@ const TARGETS = {
     { id: 'ico', label: 'ICO' },
     { id: 'bmp', label: 'BMP' },
     { id: 'tiff', label: 'TIFF' },
+    { id: 'avif', label: 'AVIF' },
+    { id: 'svg', label: 'SVG' },
     { id: 'pdf', label: 'PDF' },
     { id: 'base64', label: 'Base64' },
     { id: 'gzip', label: 'GZIP' },
@@ -266,6 +300,7 @@ const TARGETS = {
     { id: 'xml', label: 'XML' },
     { id: 'ndjson', label: 'NDJSON' },
     { id: 'xlsx', label: 'XLSX' },
+    { id: 'ods', label: 'ODS' },
     { id: 'md', label: 'MD TABLE' },
     { id: 'sql', label: 'SQL' },
     { id: 'html', label: 'HTML' },
@@ -276,6 +311,9 @@ const TARGETS = {
     { id: 'pdf', label: 'PDF' },
     { id: 'txt', label: 'TXT' },
     { id: 'docx', label: 'DOCX' },
+    { id: 'odt', label: 'ODT' },
+    { id: 'epub', label: 'EPUB' },
+    { id: 'rtf', label: 'RTF' },
     { id: 'md', label: 'MD' },
     { id: 'gzip', label: 'GZIP' },
   ],
@@ -298,6 +336,21 @@ const TARGETS = {
   archive: [
     { id: 'inspect', label: 'Inspect' },
     { id: 'zip', label: 'Re-ZIP' },
+    { id: 'tar', label: 'TAR' },
+    { id: '7z', label: '7Z' },
+    { id: 'gzip', label: 'GZIP' },
+  ],
+  subtitle: [
+    { id: 'srt', label: 'SRT' },
+    { id: 'vtt', label: 'VTT' },
+    { id: 'ass', label: 'ASS' },
+    { id: 'txt', label: 'TXT' },
+    { id: 'gzip', label: 'GZIP' },
+  ],
+  font: [
+    { id: 'ttf', label: 'TTF' },
+    { id: 'otf', label: 'OTF' },
+    { id: 'woff2', label: 'WOFF2' },
     { id: 'gzip', label: 'GZIP' },
   ],
   compressed: [
@@ -329,6 +382,102 @@ const UNIT_GROUPS = {
   frequency: { Hz: 1, kHz: 1e3, MHz: 1e6, GHz: 1e9, rpm: 1 / 60 },
 };
 
+/* symbol, label, factor to the category's base unit */
+const UNIT_DEFS = {
+  length: { label: 'Length', base: 'm', units: [
+    ['nm', 'Nanometre', 1e-9], ['µm', 'Micrometre', 1e-6], ['mm', 'Millimetre', 0.001], ['cm', 'Centimetre', 0.01],
+    ['m', 'Metre', 1], ['km', 'Kilometre', 1000], ['in', 'Inch', 0.0254], ['ft', 'Foot', 0.3048],
+    ['yd', 'Yard', 0.9144], ['mi', 'Mile', 1609.344], ['nmi', 'Nautical mile', 1852],
+  ] },
+  mass: { label: 'Mass', base: 'kg', units: [
+    ['mg', 'Milligram', 1e-6], ['g', 'Gram', 0.001], ['kg', 'Kilogram', 1], ['t', 'Metric ton', 1000],
+    ['oz', 'Ounce', 0.028349523125], ['lb', 'Pound', 0.45359237], ['st', 'Stone', 6.35029318],
+    ['US ton', 'US ton', 907.18474], ['UK ton', 'UK ton', 1016.0469088],
+  ] },
+  area: { label: 'Area', base: 'm²', units: [
+    ['mm²', 'Square millimetre', 1e-6], ['cm²', 'Square centimetre', 1e-4], ['m²', 'Square metre', 1],
+    ['ha', 'Hectare', 10000], ['km²', 'Square kilometre', 1e6], ['in²', 'Square inch', 0.00064516],
+    ['ft²', 'Square foot', 0.09290304], ['yd²', 'Square yard', 0.83612736], ['acre', 'Acre', 4046.8564224],
+    ['mi²', 'Square mile', 2589988.110336],
+  ] },
+  volume: { label: 'Volume', base: 'L', units: [
+    ['mL', 'Millilitre', 0.001], ['cm³', 'Cubic centimetre', 0.001], ['L', 'Litre', 1], ['m³', 'Cubic metre', 1000],
+    ['tsp', 'Teaspoon (US)', 0.00492892159375], ['tbsp', 'Tablespoon (US)', 0.01478676478125],
+    ['fl oz', 'Fluid ounce (US)', 0.0295735295625], ['cup', 'Cup (US)', 0.2365882365],
+    ['pt', 'Pint (US)', 0.473176473], ['qt', 'Quart (US)', 0.946352946], ['gal', 'Gallon (US)', 3.785411784],
+    ['imp gal', 'Gallon (UK)', 4.54609],
+  ] },
+  temperature: { label: 'Temperature', base: '°C', special: 'temperature', units: [
+    ['°C', 'Celsius', 1], ['°F', 'Fahrenheit', 1], ['K', 'Kelvin', 1], ['°R', 'Rankine', 1],
+  ] },
+  speed: { label: 'Speed', base: 'm/s', units: [
+    ['m/s', 'Metre per second', 1], ['km/h', 'Kilometre per hour', 1 / 3.6], ['mph', 'Mile per hour', 0.44704],
+    ['ft/s', 'Foot per second', 0.3048], ['kn', 'Knot', 0.514444444], ['Mach', 'Mach (sea level)', 340.29],
+  ] },
+  time: { label: 'Time', base: 's', units: [
+    ['ns', 'Nanosecond', 1e-9], ['µs', 'Microsecond', 1e-6], ['ms', 'Millisecond', 1e-3], ['s', 'Second', 1],
+    ['min', 'Minute', 60], ['h', 'Hour', 3600], ['day', 'Day', 86400], ['week', 'Week', 604800],
+    ['month', 'Month (average)', 2629800], ['year', 'Year (365.25 d)', 31557600],
+  ] },
+  energy: { label: 'Energy', base: 'J', units: [
+    ['J', 'Joule', 1], ['kJ', 'Kilojoule', 1000], ['MJ', 'Megajoule', 1e6], ['cal', 'Calorie', 4.184],
+    ['kcal', 'Kilocalorie', 4184], ['Wh', 'Watt-hour', 3600], ['kWh', 'Kilowatt-hour', 3.6e6],
+    ['BTU', 'British thermal unit', 1055.05585262], ['eV', 'Electronvolt', 1.602176634e-19],
+    ['ft·lb', 'Foot-pound', 1.355817948],
+  ] },
+  power: { label: 'Power', base: 'W', units: [
+    ['mW', 'Milliwatt', 0.001], ['W', 'Watt', 1], ['kW', 'Kilowatt', 1000], ['MW', 'Megawatt', 1e6],
+    ['hp', 'Horsepower (mechanical)', 745.699871582], ['PS', 'Metric horsepower', 735.49875],
+    ['BTU/h', 'BTU per hour', 0.29307107], ['ft·lb/s', 'Foot-pound per second', 1.355817948],
+  ] },
+  pressure: { label: 'Pressure', base: 'Pa', units: [
+    ['Pa', 'Pascal', 1], ['kPa', 'Kilopascal', 1000], ['MPa', 'Megapascal', 1e6], ['bar', 'Bar', 1e5],
+    ['mbar', 'Millibar', 100], ['psi', 'Pound per square inch', 6894.757293168],
+    ['atm', 'Atmosphere', 101325], ['torr', 'Torr', 133.322368421], ['mmHg', 'Millimetre of mercury', 133.322387415],
+    ['inHg', 'Inch of mercury', 3386.389],
+  ] },
+  force: { label: 'Force', base: 'N', units: [
+    ['mN', 'Millinewton', 0.001], ['N', 'Newton', 1], ['kN', 'Kilonewton', 1000], ['dyn', 'Dyne', 1e-5],
+    ['kgf', 'Kilogram-force', 9.80665], ['lbf', 'Pound-force', 4.4482216152605], ['ozf', 'Ounce-force', 0.2780138509538],
+  ] },
+  angle: { label: 'Angle', base: '°', units: [
+    ['°', 'Degree', 1], ['rad', 'Radian', 57.295779513082], ['grad', 'Gradian', 0.9], ['turn', 'Turn', 360],
+    ['arcmin', 'Arcminute', 1 / 60], ['arcsec', 'Arcsecond', 1 / 3600],
+  ] },
+  data: { label: 'Data', base: 'B', units: [
+    ['bit', 'Bit', 0.125], ['B', 'Byte', 1], ['KB', 'Kilobyte (1000)', 1e3], ['MB', 'Megabyte (1000²)', 1e6],
+    ['GB', 'Gigabyte (1000³)', 1e9], ['TB', 'Terabyte (1000⁴)', 1e12], ['KiB', 'Kibibyte', 1024],
+    ['MiB', 'Mebibyte', 1024 ** 2], ['GiB', 'Gibibyte', 1024 ** 3], ['TiB', 'Tebibyte', 1024 ** 4],
+  ] },
+  frequency: { label: 'Frequency', base: 'Hz', units: [
+    ['Hz', 'Hertz', 1], ['kHz', 'Kilohertz', 1e3], ['MHz', 'Megahertz', 1e6], ['GHz', 'Gigahertz', 1e9],
+    ['rpm', 'Revolutions per minute', 1 / 60], ['BPM', 'Beats per minute', 1 / 60],
+  ] },
+  flow: { label: 'Flow', base: 'm³/s', units: [
+    ['m³/s', 'Cubic metre per second', 1], ['L/s', 'Litre per second', 0.001],
+    ['L/min', 'Litre per minute', 1 / 60000], ['m³/h', 'Cubic metre per hour', 1 / 3600],
+    ['ft³/min', 'Cubic foot per minute', 0.0004719474432], ['gal/min', 'Gallon (US) per minute', 0.0000630901964],
+  ] },
+  density: { label: 'Density', base: 'kg/m³', units: [
+    ['kg/m³', 'Kilogram per cubic metre', 1], ['g/cm³', 'Gram per cubic centimetre', 1000],
+    ['g/mL', 'Gram per millilitre', 1000], ['kg/L', 'Kilogram per litre', 1000],
+    ['lb/ft³', 'Pound per cubic foot', 16.01846337], ['lb/in³', 'Pound per cubic inch', 27679.90471],
+    ['oz/gal', 'Ounce per US gallon', 7.489151707],
+  ] },
+  fuel: { label: 'Fuel use', base: 'L/100 km', special: 'fuel', units: [
+    ['L/100 km', 'Litres per 100 km', 1], ['km/L', 'Kilometres per litre', 1],
+    ['mpg (US)', 'Miles per gallon (US)', 1], ['mpg (UK)', 'Miles per gallon (UK)', 1],
+  ] },
+  illuminance: { label: 'Illuminance', base: 'lx', units: [
+    ['lx', 'Lux', 1], ['fc', 'Foot-candle', 10.763910417], ['phot', 'Phot', 10000], ['nox', 'Nox', 0.001],
+  ] },
+  torque: { label: 'Torque', base: 'N·m', units: [
+    ['dN·m', 'Decinewton metre', 0.1], ['N·m', 'Newton metre', 1], ['kN·m', 'Kilonewton metre', 1000],
+    ['kgf·m', 'Kilogram-force metre', 9.80665], ['lbf·ft', 'Pound-force foot', 1.355817948],
+    ['lbf·in', 'Pound-force inch', 0.112984829],
+  ] },
+};
+
 /* ---------------------------------- state ---------------------------------- */
 
 const state = {
@@ -339,6 +488,7 @@ const state = {
   logs: [],
   pretty: true,
   view: 'files',
+  cancelRequested: false,
 };
 
 /* =============================================================================
@@ -350,9 +500,11 @@ function detectCategory(file) {
   if (ext === 'gz' || ext === 'gzip') return 'compressed';
   if (IMAGE_EXTS.has(ext)) return 'image';
   if (VIDEO_EXTS.has(ext) || AUDIO_EXTS.has(ext)) return 'av';
+  if (SUB_EXTS.has(ext)) return 'subtitle';
+  if (FONT_EXTS.has(ext)) return 'font';
   if (DATA_EXTS.has(ext)) return 'data';
   if (DOC_EXTS.has(ext)) return 'doc';
-  if (ext === 'zip') return 'archive';
+  if (ARCHIVE_EXTS.has(ext)) return 'archive';
 
   const type = String(file.type || '');
   if (type.startsWith('image/')) return 'image';
@@ -374,13 +526,19 @@ function defaultTarget(item) {
       if (item.ext === 'pdf') return 'txt';
       if (item.ext === 'md' || item.ext === 'markdown') return 'html';
       if (item.ext === 'html' || item.ext === 'htm') return 'md';
+      if (item.ext === 'epub' || item.ext === 'odt' || item.ext === 'rtf') return 'html';
       return 'pdf';
     case 'av':
+      if (MIDI_EXTS.has(item.ext)) return 'wav';
       return AUDIO_EXTS.has(item.ext) ? 'mp3' : 'mp4';
     case 'archive':
       return 'inspect';
     case 'compressed':
       return 'gunzip';
+    case 'subtitle':
+      return item.ext === 'vtt' ? 'srt' : 'vtt';
+    case 'font':
+      return 'woff2';
     default:
       return 'sha256';
   }
@@ -404,7 +562,7 @@ function makeItem(file) {
     hash: null,
     meta: {},
     entries: null,
-    mediaKind: AUDIO_EXTS.has(ext) ? 'audio' : category === 'av' ? 'video' : null,
+    mediaKind: MIDI_EXTS.has(ext) ? 'midi' : AUDIO_EXTS.has(ext) ? 'audio' : category === 'av' ? 'video' : null,
   };
   item.target = defaultTarget(item);
   return item;
@@ -461,6 +619,13 @@ async function probeMeta(item) {
         item.meta.height = bitmap.height;
         if (typeof bitmap.close === 'function') bitmap.close();
       }
+    } else if (item.category === 'av' && MIDI_EXTS.has(item.ext)) {
+      const midi = await parseMidi(item);
+      item.meta.duration = midi.duration;
+      item.meta.notes = midi.noteCount;
+      item.meta.tracks = midi.tracks.length;
+      item.meta.tempo = midi.tempoBpm;
+      item.meta.instruments = midi.instruments.slice(0, 4).join(', ');
     } else if (item.category === 'av') {
       const url = URL.createObjectURL(item.file);
       const element = document.createElement(AUDIO_EXTS.has(item.ext) ? 'audio' : 'video');
@@ -507,11 +672,22 @@ function metaLine(item) {
   const parts = [item.ext ? item.ext.toUpperCase() : 'FILE', fmtBytes(item.size)];
   if (item.meta.width && item.meta.height) parts.push(`${item.meta.width}×${item.meta.height}`);
   if (item.meta.duration) parts.push(fmtDuration(item.meta.duration));
+  if (item.meta.notes) parts.push(`${item.meta.notes} notes`);
+  if (item.meta.tracks) parts.push(`${item.meta.tracks} tracks`);
+  if (item.meta.tempo) parts.push(`${Math.round(item.meta.tempo)} BPM`);
   return parts;
 }
 
+function targetsFor(item) {
+  const targets = TARGETS[item.category] || TARGETS.other;
+  if (item.mediaKind === 'midi') {
+    return targets.filter((target) => ['wav', 'mp3', 'ogg', 'm4a', 'mp4', 'webm'].includes(target.id));
+  }
+  return targets;
+}
+
 function targetLabel(item) {
-  const target = (TARGETS[item.category] || []).find((entry) => entry.id === item.target);
+  const target = targetsFor(item).find((entry) => entry.id === item.target);
   return target ? target.label : String(item.target || '').toUpperCase();
 }
 
@@ -536,7 +712,7 @@ function renderQueue() {
 }
 
 function fileCardHtml(item) {
-  const targets = TARGETS[item.category] || TARGETS.other;
+  const targets = targetsFor(item);
   const done = item.status === 'done' && item.result;
   const classes = ['file-card', `cat-${item.category}`];
   if (done) classes.push('is-done');
@@ -598,6 +774,7 @@ function statusBlock(item) {
       <div class="fc-status is-working">
         <span class="dot"></span>
         <span data-status-text>Converting to ${escapeHtml(label)}${item.category === 'av' ? ' — ffmpeg is working locally' : ''}…</span>
+        <button class="btn btn-xs btn-ghost fc-cancel" type="button" data-act="cancel">Cancel</button>
       </div>
       <div class="progress-wrap">
         <div class="progress"><span style="width:${clamp(item.progress, 0, 100)}%"></span></div>
@@ -752,11 +929,13 @@ async function convertAll() {
   }
 
   state.busy = true;
+  state.cancelRequested = false;
   updateGlobalButtons();
   renderQueue();
 
   let succeeded = 0;
   let failed = 0;
+  let cancelled = false;
 
   for (const item of queue) {
     item.status = 'converting';
@@ -770,6 +949,15 @@ async function convertAll() {
       applyResult(item, result);
       succeeded += 1;
     } catch (err) {
+      if (state.cancelRequested || /^Cancelled$/.test((err && err.message) || '')) {
+        item.status = 'queued';
+        item.error = null;
+        item.result = null;
+        item.progress = 0;
+        cancelled = true;
+        renderQueue();
+        break;
+      }
       console.error('[convert]', item.name, err);
       item.status = 'error';
       item.error = friendlyError(err);
@@ -781,9 +969,12 @@ async function convertAll() {
 
   state.busy = false;
   state.currentId = null;
+  state.cancelRequested = false;
   renderQueue();
 
-  if (succeeded) {
+  if (cancelled) {
+    toast('Conversion cancelled', 'info');
+  } else if (succeeded) {
     toast(`${succeeded} file${succeeded === 1 ? '' : 's'} converted on this device${failed ? ` · ${failed} failed` : ''}`, 'ok');
   }
 }
@@ -791,6 +982,7 @@ async function convertAll() {
 async function convertSingle(item) {
   if (state.busy) return;
   state.busy = true;
+  state.cancelRequested = false;
   item.status = 'converting';
   item.error = null;
   item.result = null;
@@ -801,6 +993,12 @@ async function convertSingle(item) {
     applyResult(item, result);
     toast(`${item.name} converted`, 'ok');
   } catch (err) {
+    if (state.cancelRequested || /^Cancelled$/.test((err && err.message) || '')) {
+      item.status = 'queued';
+      item.progress = 0;
+      toast('Conversion cancelled', 'info');
+      return;
+    }
     console.error('[convert]', item.name, err);
     item.status = 'error';
     item.error = friendlyError(err);
@@ -808,6 +1006,7 @@ async function convertSingle(item) {
   } finally {
     state.busy = false;
     state.currentId = null;
+    state.cancelRequested = false;
     renderQueue();
   }
 }
@@ -853,6 +1052,10 @@ async function runConversion(item) {
       return convertArchive(item, target);
     case 'compressed':
       return convertCompressed(item, target);
+    case 'subtitle':
+      return convertSubtitle(item, target);
+    case 'font':
+      return convertFont(item, target);
     default:
       return base64Result(item);
   }
@@ -1008,8 +1211,9 @@ function loadHtmlImage(url) {
   });
 }
 
-async function drawImageToCanvas(file, maxWidth) {
+async function drawImageToCanvas(file, maxWidth, extHint) {
   const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+  const extension = String(extHint || extOf(file.name)).toLowerCase();
   let width = 0;
   let height = 0;
   let draw = null;
@@ -1054,9 +1258,15 @@ async function drawImageToCanvas(file, maxWidth) {
     }
     let bitmap;
     try {
-      bitmap = await createImageBitmap(file);
-    } catch (_) {
-      throw new Error(`Could not decode ${file.name} — HEIC/RAW and some ICO files are not supported by the browser canvas`);
+      if (extension === 'heic' || extension === 'heif') {
+        const heicTo = await loadHeicEngine();
+        bitmap = await heicTo({ blob: file, type: 'bitmap' });
+      } else {
+        bitmap = await createImageBitmap(file);
+      }
+    } catch (err) {
+      const detail = err && err.message ? ` (${err.message})` : '';
+      throw new Error(`Could not decode ${file.name}${detail} — HEIC/RAW and some ICO files need the on-demand decoder`);
     }
     width = bitmap.width;
     height = bitmap.height;
@@ -1259,6 +1469,15 @@ function canvasToPdf(canvas) {
   return pdf.output('blob');
 }
 
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not read the converted image'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 function imageResult(blob, name, canvas) {
   return {
     blob,
@@ -1272,7 +1491,7 @@ function imageResult(blob, name, canvas) {
 
 async function convertImage(item, target) {
   const { quality, maxWidth } = imageOptions();
-  const canvas = await drawImageToCanvas(item.file, maxWidth);
+  const canvas = await drawImageToCanvas(item.file, maxWidth, item.ext);
   const base = baseName(item.name);
 
   switch (target) {
@@ -1290,6 +1509,17 @@ async function convertImage(item, target) {
 
     case 'tiff':
       return imageResult(canvasToTiff(flattenCanvas(canvas)), `${base}.tiff`, canvas);
+
+    case 'avif':
+      return imageResult(await encodeAvif(canvas, quality), `${base}.avif`, canvas);
+
+    case 'svg': {
+      const png = await canvasToBlob(canvas, 'image/png');
+      const dataUrl = await blobToDataUrl(png);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}"><image width="${canvas.width}" height="${canvas.height}" href="${dataUrl}"/></svg>`;
+      const blob = new Blob([svg], { type: 'image/svg+xml' });
+      return imageResult(blob, `${base}.svg`, canvas);
+    }
 
     case 'ico': {
       const size = 256;
@@ -1413,6 +1643,23 @@ async function readTable(item) {
       }
     });
     return normalizeJson(rows);
+  }
+
+  if (ext === 'pptx') {
+    if (!window.JSZip) throw new Error('JSZip is unavailable — PPTX import needs it');
+    const zip = await JSZip.loadAsync(await item.file.arrayBuffer());
+    const slides = Object.keys(zip.files)
+      .filter((name) => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+      .sort((a, b) => Number((a.match(/(\d+)\.xml$/) || [])[1]) - Number((b.match(/(\d+)\.xml$/) || [])[1]));
+    if (!slides.length) throw new Error('This PPTX file has no slides');
+    const rows = [];
+    for (const name of slides) {
+      const xml = new DOMParser().parseFromString(await zip.file(name).async('string'), 'application/xml');
+      const text = Array.from(xml.getElementsByTagNameNS('*', 't')).map((node) => node.textContent.trim()).filter(Boolean).join(' ');
+      if (text) rows.push({ slide: Number((name.match(/(\d+)\.xml$/) || [])[1]), text });
+    }
+    if (!rows.length) throw new Error('This presentation has no text to extract');
+    return normalizeRows(rows);
   }
 
   if (ext === 'xlsx' || ext === 'xls' || ext === 'ods') {
@@ -1592,6 +1839,16 @@ async function convertData(item, target) {
       kind: 'data',
       preview: rowsToMarkdown(rows.slice(0, 8), fields),
     };
+  }
+
+  if (target === 'ods') {
+    if (!window.XLSX) throw new Error('SheetJS is unavailable — check your connection and reload');
+    const worksheet = XLSX.utils.json_to_sheet(rows, { header: fields });
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Converted');
+    const buffer = XLSX.write(workbook, { bookType: 'ods', type: 'array' });
+    const blob = new Blob([buffer], { type: MIME.ods });
+    return { blob, name: `${base}.ods`, size: blob.size, kind: 'data', preview: rowsToMarkdown(rows.slice(0, 8), fields) };
   }
 
   let text = '';
@@ -2117,12 +2374,255 @@ async function extractPdfText(file) {
   return pages.join('\n\n');
 }
 
+async function epubToHtml(file) {
+  if (!window.JSZip) throw new Error('JSZip is unavailable — EPUB import needs it');
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const containerFile = zip.file('META-INF/container.xml');
+  let opfPath = '';
+  if (containerFile) {
+    const container = new DOMParser().parseFromString(await containerFile.async('string'), 'application/xml');
+    const rootfile = container.getElementsByTagName('rootfile')[0];
+    if (rootfile) opfPath = rootfile.getAttribute('full-path') || '';
+  }
+  if (!opfPath) {
+    opfPath = Object.keys(zip.files).find((name) => /\.opf$/i.test(name)) || '';
+  }
+  if (!opfPath) throw new Error('This EPUB has no package document (.opf)');
+  const opfFile = zip.file(opfPath);
+  if (!opfFile) throw new Error('This EPUB package document is missing');
+  const opf = new DOMParser().parseFromString(await opfFile.async('string'), 'application/xml');
+  const baseDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+  const manifest = new Map();
+  for (const item of Array.from(opf.getElementsByTagName('item'))) {
+    manifest.set(item.getAttribute('id'), item.getAttribute('href'));
+  }
+  const spine = Array.from(opf.getElementsByTagName('itemref')).map((entry) => manifest.get(entry.getAttribute('idref'))).filter(Boolean);
+  const titleNode = opf.getElementsByTagName('dc:title')[0] || opf.getElementsByTagName('title')[0];
+  const title = titleNode ? titleNode.textContent.trim() : '';
+  const parts = [];
+  for (const href of spine) {
+    const clean = decodeURIComponent(href.split('#')[0]);
+    const entry = zip.file(baseDir + clean) || zip.file(clean);
+    if (!entry) continue;
+    const doc = new DOMParser().parseFromString(await entry.async('string'), 'text/html');
+    const body = doc.body ? doc.body.innerHTML : '';
+    if (body.trim()) parts.push(`<section class="epub-chapter">${sanitizeHtml(body)}</section>`);
+  }
+  if (!parts.length) throw new Error('This EPUB has no readable chapters');
+  return { html: (title ? `<h1>${escapeHtml(title)}</h1>` : '') + parts.join('\n'), title };
+}
+
+function rtfToText(bytes) {
+  const source = new TextDecoder('windows-1252').decode(bytes);
+  const skipDestinations = new Set(['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'object', 'header', 'footer', 'footnote', 'annotation', 'field', 'listtable', 'listoverridetable', 'rsidtbl', 'generator']);
+  let output = '';
+  let depth = 0;
+  let skipDepth = -1;
+  let index = 0;
+
+  const decodeByte = (hex) => {
+    const value = parseInt(hex, 16);
+    if (!Number.isFinite(value)) return '';
+    return new TextDecoder('windows-1252').decode(Uint8Array.of(value));
+  };
+
+  while (index < source.length) {
+    const char = source[index];
+    if (char === '{') {
+      depth += 1;
+      index += 1;
+      if (source[index] === '\\' && source[index + 1] === '*') {
+        skipDepth = depth;
+        index += 2;
+      }
+      continue;
+    }
+    if (char === '}') {
+      if (skipDepth === depth) skipDepth = -1;
+      depth = Math.max(0, depth - 1);
+      index += 1;
+      continue;
+    }
+    if (skipDepth >= 0) {
+      index += 1;
+      continue;
+    }
+    if (char !== '\\') {
+      if (char !== '\n' && char !== '\r') output += char;
+      index += 1;
+      continue;
+    }
+
+    index += 1;
+    const control = /^([a-zA-Z]+)(-?\d+)? ?/.exec(source.slice(index));
+    if (!control) {
+      const escaped = source[index];
+      if (escaped === '\\' || escaped === '{' || escaped === '}') output += escaped;
+      else if (escaped === '~') output += ' ';
+      else if (escaped === '\n' || escaped === '\r') output += '\n';
+      else if (escaped !== "'") output += escaped || '';
+      index += 1;
+      if (escaped === "'") {
+        output += decodeByte(source.slice(index, index + 2));
+        index += 2;
+      }
+      continue;
+    }
+
+    const word = control[1].toLowerCase();
+    const parameter = control[2] ? Number(control[2]) : null;
+    index += control[0].length;
+    if (skipDestinations.has(word)) {
+      skipDepth = Math.max(skipDepth, depth);
+      continue;
+    }
+    if (word === 'par' || word === 'sect' || word === 'row') output += '\n\n';
+    else if (word === 'line') output += '\n';
+    else if (word === 'tab') output += '\t';
+    else if (word === 'u' && parameter != null) {
+      output += String.fromCharCode(parameter < 0 ? parameter + 65536 : parameter);
+      if (source[index] === '?') index += 1;
+    } else if (word === 'emdash') output += '—';
+    else if (word === 'endash') output += '–';
+    else if (word === 'lquote') output += '‘';
+    else if (word === 'rquote') output += '’';
+    else if (word === 'ldblquote') output += '“';
+    else if (word === 'rdblquote') output += '”';
+  }
+  return output.replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+}
+
+function rtfEscape(text) {
+  let out = '';
+  for (const char of String(text || '')) {
+    const code = char.codePointAt(0);
+    if (char === '\\' || char === '{' || char === '}') out += '\\' + char;
+    else if (char === '\n') out += '\\par\n';
+    else if (char === '\t') out += '\\tab ';
+    else if (code > 127) out += `\\u${code > 32767 ? code - 65536 : code}?`;
+    else out += char;
+  }
+  return out;
+}
+
+function rtfFromText(text, title) {
+  const body = String(text || '').replace(/\r\n/g, '\n').split(/\n{2,}/).map((paragraph) => rtfEscape(paragraph.trim())).filter(Boolean).join('\\par\n');
+  return `{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss Helvetica;}}\\fs24\\pard ${rtfEscape(title || 'Converted document')}\\par\n${body}\n}`;
+}
+
+async function odtToHtml(file) {
+  if (!window.JSZip) throw new Error('JSZip is unavailable — ODT import needs it');
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const content = zip.file('content.xml');
+  if (!content) throw new Error('This ODT file has no content.xml');
+  const xml = new DOMParser().parseFromString(await content.async('string'), 'application/xml');
+  const root = xml.getElementsByTagNameNS('*', 'text')[0] || xml.documentElement;
+  const parts = [];
+
+  const tableHtml = (table) => {
+    const rows = [];
+    for (const row of Array.from(table.getElementsByTagNameNS('*', 'table-row'))) {
+      const cells = Array.from(row.getElementsByTagNameNS('*', 'table-cell')).map((cell) => (cell.textContent || '').replace(/\s+/g, ' ').trim());
+      if (cells.length) rows.push(cells);
+    }
+    return rows.length ? `<table>${rows.map((row, index) => `<tr>${row.map((cell) => index === 0 ? `<th>${escapeHtml(cell)}</th>` : `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</table>` : '';
+  };
+
+  const walk = (node) => {
+    for (const child of Array.from(node.children || [])) {
+      const name = child.localName;
+      if (name === 'table') {
+        const html = tableHtml(child);
+        if (html) parts.push(html);
+        continue;
+      }
+      if (name === 'h' || name === 'p') {
+        const text = (child.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text) {
+          if (name === 'h') {
+            const level = Math.min(6, Math.max(1, Number(child.getAttributeNS('urn:oasis:names:tc:opendocument:xmlns:text:1.0', 'outline-level')) || Number(child.getAttribute('text:outline-level')) || 1));
+            parts.push(`<h${level}>${escapeHtml(text)}</h${level}>`);
+          } else {
+            parts.push(`<p>${escapeHtml(text)}</p>`);
+          }
+        }
+        continue;
+      }
+      walk(child);
+    }
+  };
+  walk(root);
+  if (!parts.length) throw new Error('This ODT file has no readable text');
+  return parts.join('\n');
+}
+
+async function odtFromHtml(html, title) {
+  if (!window.JSZip) throw new Error('JSZip is unavailable — ODT export needs it');
+  const blocks = docBlocksFromHtml(html);
+  const body = blocks.map((block) => {
+    if (block.tag === 'table') {
+      return `<table:table table:name="Converted">${(block.rows || []).map((row) => `<table:table-row>${row.map((cell) => `<table:table-cell office:value-type="string"><text:p>${escapeHtml(cell)}</text:p></table:table-cell>`).join('')}</table:table-row>`).join('')}</table:table>`;
+    }
+    if (block.tag === 'img') return '';
+    const heading = /^h([1-6])$/.exec(block.tag);
+    const text = escapeHtml(block.text || '');
+    if (heading) return `<text:h text:outline-level="${heading[1]}">${text}</text:h>`;
+    return `<text:p>${text}</text:p>`;
+  }).join('\n');
+  const content = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.2"><office:body><office:text>${body}</office:text></office:body></office:document-content>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2"><office:styles><style:default-style style:family="paragraph"><style:paragraph-properties fo:margin-top="0cm" fo:margin-bottom="0.25cm"/></style:default-style></office:styles></office:document-styles>`;
+  const manifest = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>`;
+  const zip = new JSZip();
+  zip.file('mimetype', 'application/vnd.oasis.opendocument.text', { compression: 'STORE' });
+  zip.file('META-INF/manifest.xml', manifest);
+  zip.file('content.xml', content);
+  zip.file('styles.xml', styles);
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: MIME.odt, compression: 'DEFLATE' });
+  return { blob, name: `${baseName(title)}.odt`, size: blob.size };
+}
+
+async function epubFromHtml(html, title) {
+  if (!window.JSZip) throw new Error('JSZip is unavailable — EPUB export needs it');
+  const body = sanitizeHtml(docToHtml(html, 'html'));
+  const safeTitle = escapeHtml(title || 'Converted document');
+  const id = `urn:uuid:${uid()}${uid()}`;
+  const chapter = `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en"><head><meta charset="utf-8"/><title>${safeTitle}</title><style>body{font-family:serif;line-height:1.6;margin:5%}h1,h2,h3{line-height:1.25}img{max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #999;padding:.3em .5em}</style></head><body>${body}</body></html>`;
+  const nav = `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><meta charset="utf-8"/><title>Contents</title></head><body><nav epub:type="toc" id="toc"><h1>Contents</h1><ol><li><a href="chapter.xhtml">${safeTitle}</a></li></ol></nav></body></html>`;
+  const opf = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${id}</dc:identifier><dc:title>${safeTitle}</dc:title><dc:language>en</dc:language><meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>`;
+  const zip = new JSZip();
+  zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+  zip.file('META-INF/container.xml', '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+  zip.file('OEBPS/content.opf', opf);
+  zip.file('OEBPS/nav.xhtml', nav);
+  zip.file('OEBPS/chapter.xhtml', chapter);
+  const blob = await zip.generateAsync({ type: 'blob', mimeType: MIME.epub, compression: 'DEFLATE' });
+  return { blob, name: `${baseName(title)}.epub`, size: blob.size };
+}
+
 async function convertDoc(item, target) {
   const base = baseName(item.name);
   let source;
   let raw;
 
-  if (item.ext === 'docx') {
+  if (item.ext === 'epub') {
+    const book = await epubToHtml(item.file);
+    raw = book.html;
+    source = 'html';
+  } else if (item.ext === 'odt') {
+    raw = await odtToHtml(item.file);
+    source = 'html';
+  } else if (item.ext === 'rtf') {
+    raw = rtfToText(new Uint8Array(await item.file.arrayBuffer()));
+    source = 'text';
+  } else if (item.ext === 'docx') {
     if (!window.mammoth || typeof window.mammoth.convertToHtml !== 'function') {
       throw new Error('The DOCX reader is unavailable — check your connection and reload');
     }
@@ -2180,9 +2680,439 @@ async function convertDoc(item, target) {
       return { blob, name: `${base}.docx`, size: blob.size, kind: 'doc', preview: htmlToPlainText(body).slice(0, 900) };
     }
 
+    case 'epub': {
+      const result = await epubFromHtml(body, title);
+      return { blob: result.blob, name: `${base}.epub`, size: result.size, kind: 'doc', note: 'EPUB 3 · one chapter', preview: htmlToPlainText(body).slice(0, 900) };
+    }
+
+    case 'odt': {
+      const result = await odtFromHtml(body, title);
+      return { blob: result.blob, name: `${base}.odt`, size: result.size, kind: 'doc', preview: htmlToPlainText(body).slice(0, 900) };
+    }
+
+    case 'rtf': {
+      const text = source === 'text' ? raw : htmlToPlainText(body);
+      const rtf = rtfFromText(text, title);
+      const blob = new Blob([rtf], { type: MIME.rtf });
+      return { blob, name: `${base}.rtf`, size: blob.size, kind: 'doc', text: rtf, preview: text.slice(0, 900) };
+    }
+
     default:
       throw new Error(`Unsupported document target: ${target}`);
   }
+}
+
+/* =============================================================================
+   ON-DEMAND ENGINES (only downloaded when a format needs them)
+   ========================================================================== */
+
+const ENGINE_URLS = {
+  avif: 'https://cdn.jsdelivr.net/npm/@jsquash/avif@2.1.1/+esm',
+  heic: 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/+esm',
+  woff2: 'https://cdn.jsdelivr.net/npm/woff2-encoder@2.0.0/+esm',
+  sevenZip: 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/+esm',
+};
+
+const engineModules = new Map();
+
+async function cacheEngineAssets(urls) {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const worker = registration.active || registration.waiting || registration.installing;
+    if (worker) worker.postMessage({ type: 'cache-urls', urls });
+  } catch (_) {
+    /* the service worker fills its cache during normal fetches too */
+  }
+}
+
+async function loadEngine(name) {
+  if (engineModules.has(name)) return engineModules.get(name);
+  const url = ENGINE_URLS[name];
+  if (!url) throw new Error(`Unknown engine: ${name}`);
+  const module = await import(/* @vite-ignore */ url);
+  engineModules.set(name, module);
+  cacheEngineAssets([url]);
+  return module;
+}
+
+async function encodeAvif(canvas, quality) {
+  try {
+    return await canvasToBlob(flattenCanvas(canvas), 'image/avif', quality);
+  } catch (_) {
+    const module = await loadEngine('avif');
+    const encode = module.encode || module.default?.encode;
+    if (typeof encode !== 'function') throw new Error('The AVIF encoder did not load correctly');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const buffer = await encode(data, { quality: Math.round(quality * 100), speed: 7 });
+    return new Blob([buffer], { type: 'image/avif' });
+  }
+}
+
+async function loadHeicEngine() {
+  const module = await loadEngine('heic');
+  const heicTo = module.heicTo || (module.default && module.default.heicTo) || module.default;
+  if (typeof heicTo !== 'function') throw new Error('The HEIC decoder did not load correctly');
+  return heicTo;
+}
+
+async function loadWoff2Engine() {
+  const module = await loadEngine('woff2');
+  const compress = module.compress || module.default?.compress;
+  const decompress = module.decompress || module.default?.decompress;
+  if (typeof compress !== 'function' || typeof decompress !== 'function') {
+    throw new Error('The WOFF2 engine did not load correctly');
+  }
+  return { compress, decompress };
+}
+
+async function loadSevenZip() {
+  const module = await loadEngine('sevenZip');
+  const factory = module.default || module.SevenZip || module;
+  if (typeof factory !== 'function') throw new Error('The 7-Zip engine did not load correctly');
+  return factory;
+}
+
+/* =============================================================================
+   MIDI (Standard MIDI File parser + small software synth)
+   ========================================================================== */
+
+const GM_FAMILIES = [
+  'Piano', 'Chromatic percussion', 'Organ', 'Guitar', 'Bass', 'Strings', 'Ensemble', 'Brass',
+  'Reed', 'Pipe', 'Synth lead', 'Synth pad', 'Synth effects', 'Ethnic', 'Percussive', 'Sound effects',
+];
+
+function midiTickReader(bytes) {
+  let position = 0;
+  const readU8 = () => bytes[position++];
+  const readU16 = () => (readU8() << 8) | readU8();
+  const readU32 = () => ((readU8() << 24) >>> 0) + (readU8() << 16) + (readU8() << 8) + readU8();
+  const readVar = () => {
+    let value = 0;
+    for (let count = 0; count < 4; count += 1) {
+      const byte = readU8();
+      value = (value << 7) | (byte & 0x7f);
+      if (!(byte & 0x80)) break;
+    }
+    return value;
+  };
+  return {
+    readU8, readU16, readU32, readVar,
+    get position() { return position; },
+    set position(value) { position = value; },
+    get remaining() { return bytes.length - position; },
+  };
+}
+
+function parseMidiBytes(bytes) {
+  if (!bytes || bytes.length < 14) throw new Error('This file is too short to be a MIDI file');
+  if (String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MThd') {
+    throw new Error('This is not a Standard MIDI File (missing MThd header)');
+  }
+  const reader = midiTickReader(bytes);
+  reader.position = 4;
+  const headerLength = reader.readU32();
+  const format = reader.readU16();
+  const trackCount = reader.readU16();
+  const division = reader.readU16();
+  reader.position = 8 + headerLength;
+
+  let ppq = division & 0x8000 ? 480 : division || 480;
+  let smpte = null;
+  if (division & 0x8000) {
+    const fps = 256 - (division >> 8);
+    const ticksPerFrame = division & 0xff;
+    smpte = fps * ticksPerFrame;
+  }
+
+  const tracks = [];
+  const tempoEvents = [{ tick: 0, usPerQuarter: 500000 }];
+  const rawNotes = [];
+  let maxTick = 0;
+
+  const readTrack = () => {
+    if (reader.remaining < 8) return null;
+    const start = reader.position;
+    const id = String.fromCharCode(bytes[start], bytes[start + 1], bytes[start + 2], bytes[start + 3]);
+    if (id !== 'MTrk') {
+      reader.position = start + 8 + reader.readU32();
+      return null;
+    }
+    const length = (bytes[start + 4] << 24 >>> 0) + (bytes[start + 5] << 16) + (bytes[start + 6] << 8) + bytes[start + 7];
+    reader.position = start + 8;
+    const end = Math.min(bytes.length, reader.position + length);
+    const track = { name: '', notes: 0, programs: new Set(), channels: new Set() };
+    const active = new Map();
+    let tick = 0;
+    let running = 0;
+
+    while (reader.position < end) {
+      tick += reader.readVar();
+      maxTick = Math.max(maxTick, tick);
+      let status = reader.readU8();
+      if (status < 0x80) {
+        if (!running) break;
+        reader.position -= 1;
+        status = running;
+      }
+      if (status >= 0x80 && status < 0xf0) running = status;
+
+      const type = status & 0xf0;
+      const channel = status & 0x0f;
+
+      if (status === 0xff) {
+        const metaType = reader.readU8();
+        const metaLength = reader.readVar();
+        const dataStart = reader.position;
+        if (metaType === 0x03) {
+          let text = '';
+          for (let i = 0; i < metaLength; i += 1) text += String.fromCharCode(bytes[dataStart + i]);
+          track.name = text.replace(/\u0000/g, '').trim();
+        } else if (metaType === 0x51 && metaLength === 3) {
+          const usPerQuarter = (bytes[dataStart] << 16) | (bytes[dataStart + 1] << 8) | bytes[dataStart + 2];
+          tempoEvents.push({ tick, usPerQuarter: usPerQuarter || 500000 });
+        } else if (metaType === 0x2f) {
+          break;
+        }
+        reader.position = dataStart + metaLength;
+        continue;
+      }
+      if (status === 0xf0 || status === 0xf7) {
+        const length = reader.readVar();
+        reader.position += length;
+        continue;
+      }
+
+      const data1 = reader.readU8();
+      const data2 = (type === 0xc0 || type === 0xd0) ? 0 : reader.readU8();
+
+      if (type === 0x90 && data2 > 0) {
+        const key = `${channel}:${data1}`;
+        active.set(key, { tick, velocity: data2, channel, midi: data1 });
+      } else if (type === 0x80 || (type === 0x90 && data2 === 0)) {
+        const key = `${channel}:${data1}`;
+        const started = active.get(key);
+        if (started) {
+          active.delete(key);
+          const duration = Math.max(1, tick - started.tick);
+          rawNotes.push({
+            midi: data1,
+            startTick: started.tick,
+            durationTicks: duration,
+            velocity: started.velocity / 127,
+            channel,
+            track: tracks.length,
+          });
+          track.notes += 1;
+          track.channels.add(channel);
+        }
+      } else if (type === 0xc0) {
+        track.programs.add(data1);
+        track.channels.add(channel);
+      }
+    }
+
+    for (const [, started] of active) {
+      rawNotes.push({
+        midi: started.midi,
+        startTick: started.tick,
+        durationTicks: Math.max(1, maxTick - started.tick),
+        velocity: started.velocity / 127,
+        channel: started.channel,
+        track: tracks.length,
+      });
+      track.notes += 1;
+    }
+
+    reader.position = end;
+    tracks.push(track);
+    return track;
+  };
+
+  for (let index = 0; index < trackCount && reader.remaining >= 8; index += 1) readTrack();
+
+  const sortedTempos = tempoEvents
+    .slice()
+    .sort((a, b) => a.tick - b.tick)
+    .filter((event, index, list) => index === 0 || event.tick !== list[index - 1].tick);
+
+  const secondsPerTick = smpte ? 1 / smpte : null;
+  const segments = [];
+  let time = 0;
+  let lastTick = 0;
+  let lastTempo = sortedTempos[0].usPerQuarter;
+  for (const event of sortedTempos) {
+    time += (event.tick - lastTick) * (secondsPerTick || lastTempo / 1e6 / ppq);
+    segments.push({ tick: event.tick, time, secPerTick: secondsPerTick || event.usPerQuarter / 1e6 / ppq });
+    lastTick = event.tick;
+    lastTempo = event.usPerQuarter;
+  }
+  if (!segments.length) segments.push({ tick: 0, time: 0, secPerTick: secondsPerTick || 0.5 / ppq });
+
+  const tickToSeconds = (target) => {
+    let segment = segments[0];
+    for (const entry of segments) {
+      if (entry.tick <= target) segment = entry;
+      else break;
+    }
+    return segment.time + (target - segment.tick) * segment.secPerTick;
+  };
+
+  const notes = rawNotes.map((note) => ({
+    midi: note.midi,
+    start: tickToSeconds(note.startTick),
+    duration: Math.max(0.03, tickToSeconds(note.startTick + note.durationTicks) - tickToSeconds(note.startTick)),
+    velocity: note.velocity,
+    channel: note.channel,
+    track: note.track,
+  }));
+
+  const duration = Math.max(
+    notes.reduce((max, note) => Math.max(max, note.start + note.duration), 0),
+    tickToSeconds(maxTick)
+  );
+
+  const programs = new Set();
+  for (const track of tracks) for (const program of track.programs) programs.add(program);
+  const instruments = Array.from(programs).sort((a, b) => a - b).map((program) => `${GM_FAMILIES[Math.floor(program / 8)] || 'Instrument'} ${program + 1}`);
+
+  const tempos = sortedTempos.filter((event) => event.usPerQuarter > 0);
+  const averageTempo = tempos.length
+    ? 60e6 / (tempos.reduce((sum, event) => sum + event.usPerQuarter, 0) / tempos.length)
+    : 120;
+
+  return {
+    format,
+    ppq: smpte ? null : ppq,
+    trackCount,
+    tracks,
+    notes,
+    noteCount: notes.length,
+    duration,
+    tempoBpm: Math.round(averageTempo),
+    instruments,
+    secondsPerTick,
+  };
+}
+
+async function parseMidi(item) {
+  if (item.midi) return item.midi;
+  if (item.file.size > MAX_MIDI_BYTES) throw new Error('This MIDI file is larger than 8 MB');
+  const bytes = new Uint8Array(await item.file.arrayBuffer());
+  item.midi = parseMidiBytes(bytes);
+  return item.midi;
+}
+
+function midiWaveform(program) {
+  const family = Math.floor(program / 8);
+  if (family === 0) return { harmonics: [1, 0.42, 0.2, 0.1], decay: 2.6, sustain: 0.08 };
+  if (family === 1) return { harmonics: [1, 0.1, 0.35], decay: 2.2, sustain: 0.03 };
+  if (family === 2) return { harmonics: [1, 0.6, 0.35, 0.22, 0.12], decay: 0.5, sustain: 0.7 };
+  if (family === 3) return { harmonics: [1, 0.55, 0.3, 0.18], decay: 1.5, sustain: 0.18 };
+  if (family === 4) return { harmonics: [1, 0.32, 0.12], decay: 1.1, sustain: 0.45 };
+  if (family === 5) return { harmonics: [1, 0.72, 0.45, 0.26, 0.14], decay: 0.8, sustain: 0.5 };
+  if (family === 6) return { harmonics: [1, 0.6, 0.4, 0.24], decay: 0.7, sustain: 0.55 };
+  if (family === 7) return { harmonics: [1, 0.85, 0.55, 0.3, 0.16], decay: 0.55, sustain: 0.6 };
+  if (family === 8) return { harmonics: [1, 0.5, 0.3, 0.2], decay: 0.6, sustain: 0.5 };
+  if (family === 9) return { harmonics: [1, 0.25, 0.12], decay: 0.4, sustain: 0.75 };
+  if (family === 10) return { harmonics: [1, 0.65, 0.42, 0.2], decay: 1.0, sustain: 0.3 };
+  if (family === 11) return { harmonics: [1, 0.75, 0.5, 0.3, 0.2], decay: 1.4, sustain: 0.4 };
+  return { harmonics: [1, 0.5, 0.25], decay: 1.0, sustain: 0.35 };
+}
+
+function floatToWav(samples, sampleRate) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeText = (offset, text) => { for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i)); };
+  writeText(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeText(8, 'WAVE');
+  writeText(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeText(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (let index = 0; index < samples.length; index += 1) {
+    const value = clamp(samples[index], -1, 1);
+    view.setInt16(offset, value < 0 ? value * 0x8000 : value * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+async function synthMidi(midi, onProgress, isCancelled) {
+  const sampleRate = 44100;
+  const limit = Math.min(midi.duration || 0, MIDI_MAX_SECONDS);
+  const total = Math.max(1, Math.floor(limit * sampleRate) + Math.floor(sampleRate * 0.5));
+  const mix = new Float32Array(total);
+  const notes = midi.notes.filter((note) => note.start < limit);
+  const programs = new Map();
+  for (const track of midi.tracks) {
+    for (const program of track.programs) programs.set(track, program);
+  }
+
+  for (let index = 0; index < notes.length; index += 1) {
+    if (isCancelled && isCancelled()) throw new Error('Cancelled');
+    const note = notes[index];
+    const track = midi.tracks[note.track] || { programs: new Set() };
+    const program = track.programs.size ? Array.from(track.programs)[0] : 0;
+    const isDrum = note.channel === 9;
+    const start = Math.floor(note.start * sampleRate);
+    const length = Math.max(32, Math.floor(note.duration * sampleRate));
+    const end = Math.min(total, start + length);
+    const frequency = 440 * Math.pow(2, (note.midi - 69) / 12);
+    const waveform = midiWaveform(isDrum ? 112 : program);
+    const attack = Math.max(0.004, Math.min(0.06, 0.02 + 0.2 / Math.max(80, frequency)));
+    const release = isDrum ? 0.08 : Math.max(0.05, Math.min(0.5, 0.15 + note.duration * 0.08));
+    let noiseState = (note.midi * 9301 + note.start * 49297) % 233280;
+
+    for (let sampleIndex = start; sampleIndex < end; sampleIndex += 1) {
+      const t = (sampleIndex - start) / sampleRate;
+      const remaining = (end - sampleIndex) / sampleRate;
+      let envelope = Math.min(1, t / attack);
+      envelope *= waveform.sustain + (1 - waveform.sustain) * Math.exp(-t / waveform.decay);
+      if (remaining < release) envelope *= Math.max(0, remaining / release);
+      let value = 0;
+      if (isDrum) {
+        noiseState = (noiseState * 16807) % 2147483647;
+        value = ((noiseState / 2147483647) * 2 - 1) * Math.exp(-t * 22);
+      } else {
+        for (let harmonic = 0; harmonic < waveform.harmonics.length; harmonic += 1) {
+          const multiple = harmonic + 1;
+          if (frequency * multiple > sampleRate / 2.2) break;
+          value += Math.sin(2 * Math.PI * frequency * multiple * t) * waveform.harmonics[harmonic];
+        }
+      }
+      mix[sampleIndex] += value * envelope * (0.08 + note.velocity * 0.16);
+    }
+
+    if (index % 64 === 0) {
+      if (onProgress) onProgress(5 + (index / Math.max(1, notes.length)) * 55);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  }
+
+  let peak = 0;
+  for (let index = 0; index < total; index += 1) peak = Math.max(peak, Math.abs(mix[index]));
+  const gain = peak > 0.9 ? 0.9 / peak : 1.4;
+  for (let index = 0; index < total; index += 1) mix[index] = Math.tanh(mix[index] * gain);
+
+  if (onProgress) onProgress(62);
+  const blob = floatToWav(mix, sampleRate);
+  return {
+    blob,
+    samples: mix,
+    sampleRate,
+    duration: Math.min(limit, total / sampleRate),
+    truncated: (midi.duration || 0) > MIDI_MAX_SECONDS,
+    notes: notes.length,
+  };
 }
 
 /* =============================================================================
@@ -2201,6 +3131,20 @@ const FFmpegRunner = {
   loading: null,
   lastProgressAt: 0,
 
+  async cancel() {
+    const instance = this.instance;
+    this.instance = null;
+    this.loading = null;
+    if (instance) {
+      try {
+        await instance.terminate();
+        appendLog('ffmpeg stopped by user.');
+      } catch (_) {
+        /* already stopped */
+      }
+    }
+  },
+
   async ensure() {
     if (this.instance && this.instance.loaded) return this.instance;
     if (this.loading) return this.loading;
@@ -2217,7 +3161,7 @@ const FFmpegRunner = {
       ffmpeg.on('progress', ({ progress }) => {
         const item = state.items.find((candidate) => candidate.id === state.currentId);
         if (!item) return;
-        const percent = clamp(Math.round((Number(progress) || 0) * 100), 1, 99);
+        const percent = clamp(Math.max(item.progress, Math.round((Number(progress) || 0) * 100)), 1, 99);
         const now = performance.now();
         if (now - this.lastProgressAt > 180) {
           this.lastProgressAt = now;
@@ -2340,6 +3284,7 @@ function buildFfmpegArgs(item, target) {
 }
 
 async function convertAV(item, target) {
+  if (item.mediaKind === 'midi') return convertMidi(item, target);
   if (item.file.size > MAX_FFMPEG_BYTES) {
     throw new Error(`This ${fmtBytes(item.size)} file is beyond the safe in-browser ffmpeg limit (~${fmtBytes(MAX_FFMPEG_BYTES)}). Trim or compress it first`);
   }
@@ -2396,6 +3341,229 @@ async function convertAV(item, target) {
   }
 }
 
+function canvasToJpeg(canvas, quality = 0.86) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) reject(new Error('The browser could not create video frames'));
+      else resolve(blob);
+    }, 'image/jpeg', quality);
+  });
+}
+
+async function encodeMidiAudio(wavBlob, target, item) {
+  const ffmpeg = await FFmpegRunner.ensure();
+  const inputName = 'midi.wav';
+  const outputName = `midi.${target}`;
+  const codecs = {
+    mp3: ['-vn', '-c:a', 'libmp3lame', '-b:a', '192k'],
+    m4a: ['-vn', '-c:a', 'aac', '-b:a', '192k'],
+    aac: ['-vn', '-c:a', 'aac', '-b:a', '192k'],
+    ogg: ['-vn', '-c:a', 'libvorbis', '-q:a', '5'],
+    flac: ['-vn', '-c:a', 'flac'],
+    aiff: ['-vn', '-c:a', 'pcm_s16be'],
+  };
+  if (!codecs[target]) throw new Error(`Unsupported MIDI audio target: ${target}`);
+  state.currentId = item.id;
+  try {
+    await ffmpeg.writeFile(inputName, new Uint8Array(await wavBlob.arrayBuffer()));
+    const code = await ffmpeg.exec(['-i', inputName, ...codecs[target], '-y', outputName]);
+    if (code !== 0) throw new Error(`ffmpeg exited with code ${code} while encoding audio`);
+    const data = await ffmpeg.readFile(outputName);
+    const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(String(data));
+    if (!bytes.length) throw new Error('ffmpeg produced an empty audio file');
+    const blob = new Blob([bytes], { type: MIME[target] || 'audio/mpeg' });
+    return { blob, name: `${baseName(item.name)}.${target}`, size: blob.size, kind: 'av' };
+  } finally {
+    state.currentId = null;
+    for (const name of [inputName, outputName]) {
+      try { await ffmpeg.deleteFile(name); } catch (_) { /* gone */ }
+    }
+  }
+}
+
+function midiTrackColor(track) {
+  return ['#2383e2', '#2dd4bf', '#f59e0b', '#a78bfa', '#fb7185', '#84cc16'][track % 6];
+}
+
+function drawMidiFrame(ctx, midi, audio, time, duration, title) {
+  const width = ctx.canvas.width;
+  const height = ctx.canvas.height;
+  const background = ctx.createLinearGradient(0, 0, width, height);
+  background.addColorStop(0, '#0f1115');
+  background.addColorStop(1, '#191d24');
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = '#f2f4f8';
+  ctx.font = '600 20px Inter, system-ui, sans-serif';
+  ctx.fillText((title || 'MIDI').slice(0, 60), 32, 42);
+  ctx.fillStyle = '#8f98a8';
+  ctx.font = '500 12px Inter, system-ui, sans-serif';
+  ctx.fillText(`${midi.noteCount.toLocaleString()} notes · ${midi.tracks.length} tracks · ${Math.round(midi.tempoBpm)} BPM`, 32, 64);
+
+  const top = 88;
+  const rollHeight = height - top - 118;
+  const notes = midi.notes;
+  let low = 127;
+  let high = 0;
+  for (const note of notes) {
+    low = Math.min(low, note.midi);
+    high = Math.max(high, note.midi);
+  }
+  if (low > high) { low = 48; high = 72; }
+  low = Math.max(0, low - 2);
+  high = Math.min(127, high + 2);
+  const rows = Math.max(1, high - low + 1);
+  const rowHeight = rollHeight / rows;
+  const windowSeconds = 8;
+  const pixelsPerSecond = width / windowSeconds;
+  const playheadX = width * 0.28;
+  const windowStart = time - windowSeconds * 0.28;
+
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  ctx.fillRect(0, top, width, rollHeight);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let second = Math.ceil(windowStart); second <= windowStart + windowSeconds; second += 1) {
+    const x = playheadX + (second - time) * pixelsPerSecond;
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, top + rollHeight);
+    ctx.stroke();
+  }
+
+  for (const note of notes) {
+    const noteEnd = note.start + note.duration;
+    if (noteEnd < windowStart || note.start > windowStart + windowSeconds) continue;
+    const x = playheadX + (note.start - time) * pixelsPerSecond;
+    const noteWidth = Math.max(2, note.duration * pixelsPerSecond);
+    const y = top + (high - note.midi) * rowHeight;
+    ctx.fillStyle = midiTrackColor(note.track);
+    ctx.globalAlpha = 0.55 + note.velocity * 0.45;
+    ctx.fillRect(x, y + 1, noteWidth, Math.max(2, rowHeight - 2));
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.strokeStyle = '#f2f4f8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(playheadX, top - 8);
+  ctx.lineTo(playheadX, top + rollHeight + 8);
+  ctx.stroke();
+
+  const waveTop = top + rollHeight + 14;
+  const waveHeight = 52;
+  ctx.fillStyle = 'rgba(35,131,226,0.16)';
+  ctx.fillRect(0, waveTop, width, waveHeight);
+  ctx.strokeStyle = '#2383e2';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  const step = Math.max(1, Math.floor(audio.samples.length / width));
+  for (let x = 0; x < width; x += 1) {
+    let peak = 0;
+    const from = x * step;
+    const to = Math.min(audio.samples.length, from + step);
+    for (let index = from; index < to; index += 8) peak = Math.max(peak, Math.abs(audio.samples[index]));
+    const y = waveTop + waveHeight / 2 - peak * waveHeight * 0.45;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  const progress = clamp(time / Math.max(0.001, duration), 0, 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(32, height - 34, width - 64, 4);
+  ctx.fillStyle = '#2383e2';
+  ctx.fillRect(32, height - 34, (width - 64) * progress, 4);
+  ctx.fillStyle = '#8f98a8';
+  ctx.font = '500 11px Inter, system-ui, sans-serif';
+  ctx.fillText(`${fmtDuration(time)} / ${fmtDuration(duration)}`, 32, height - 44);
+}
+
+async function renderMidiVideo(item, midi, audio, target) {
+  const ffmpeg = await FFmpegRunner.ensure();
+  const width = 960;
+  const height = 540;
+  const fps = MIDI_VIDEO_FPS;
+  const seconds = Math.min(audio.duration, MIDI_VIDEO_SECONDS);
+  const frames = Math.max(1, Math.ceil(seconds * fps));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  const audioName = 'visualiser.wav';
+  const outputName = `visualiser.${target}`;
+  state.currentId = item.id;
+  setItemProgress(item, 3);
+
+  try {
+    await ffmpeg.writeFile(audioName, new Uint8Array(await audio.blob.arrayBuffer()));
+    for (let frame = 0; frame < frames; frame += 1) {
+      if (state.cancelRequested) throw new Error('Cancelled');
+      drawMidiFrame(ctx, midi, audio, frame / fps, seconds, baseName(item.name));
+      const jpeg = await canvasToJpeg(canvas);
+      await ffmpeg.writeFile(`frame${String(frame).padStart(5, '0')}.jpg`, new Uint8Array(await jpeg.arrayBuffer()));
+      if (frame % 3 === 0) {
+        setItemProgress(item, 5 + (frame / frames) * 58);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    const args = ['-framerate', String(fps), '-i', 'frame%05d.jpg', '-i', audioName];
+    if (target === 'webm') {
+      args.push('-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', '6', '-crf', '32', '-b:v', '1M', '-c:a', 'libvorbis', '-q:a', '5');
+    } else {
+      args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart');
+    }
+    args.push('-shortest', '-y', outputName);
+    appendLog(`$ ffmpeg ${args.join(' ')}`);
+    const code = await ffmpeg.exec(args);
+    if (code !== 0) throw new Error(`ffmpeg exited with code ${code} while making the video`);
+    const data = await ffmpeg.readFile(outputName);
+    const bytes = data instanceof Uint8Array ? data : new TextEncoder().encode(String(data));
+    if (!bytes.length) throw new Error('ffmpeg produced an empty video');
+    const blob = new Blob([bytes], { type: MIME[target] || 'video/mp4' });
+    return {
+      blob,
+      name: `${baseName(item.name)}.${target}`,
+      size: blob.size,
+      kind: 'av',
+      note: `${width}×${height} · ${fps} fps${midi.duration > MIDI_VIDEO_SECONDS ? ` · first ${MIDI_VIDEO_SECONDS}s` : ''}`,
+    };
+  } finally {
+    state.currentId = null;
+    try { await ffmpeg.deleteFile(audioName); } catch (_) { /* gone */ }
+    try { await ffmpeg.deleteFile(outputName); } catch (_) { /* gone */ }
+    for (let frame = 0; frame < frames; frame += 1) {
+      try { await ffmpeg.deleteFile(`frame${String(frame).padStart(5, '0')}.jpg`); } catch (_) { /* gone */ }
+    }
+  }
+}
+
+async function convertMidi(item, target) {
+  const midi = await parseMidi(item);
+  if (!midi.noteCount) throw new Error('This MIDI file has no notes to render');
+  if (midi.duration > MIDI_MAX_SECONDS) {
+    toast(`Long MIDI (${fmtDuration(midi.duration)}) — rendering the first ${MIDI_MAX_SECONDS / 60} minutes`, 'warn');
+  }
+
+  item.progress = 1;
+  setItemProgress(item, 1);
+  const audio = await synthMidi(midi, (percent) => setItemProgress(item, percent), () => state.cancelRequested);
+  if (target === 'wav') {
+    return {
+      blob: audio.blob,
+      name: `${baseName(item.name)}.wav`,
+      size: audio.blob.size,
+      kind: 'av',
+      note: `${midi.noteCount} notes · ${midi.tracks.length} tracks${audio.truncated ? ` · first ${MIDI_MAX_SECONDS / 60} min` : ''}`,
+    };
+  }
+  if (target === 'mp4' || target === 'webm') {
+    return renderMidiVideo(item, midi, audio, target);
+  }
+  return encodeMidiAudio(audio.blob, target, item);
+}
+
 async function gzipResult(item) {
   if (typeof CompressionStream !== 'function') {
     throw new Error('This browser cannot create GZIP files — Chrome, Edge, Firefox 113+ or Safari 16.4+ are required');
@@ -2441,29 +3609,388 @@ async function convertCompressed(item, target) {
 }
 
 /* =============================================================================
+   SUBTITLES (SRT / VTT / ASS)
+   ========================================================================== */
+
+function subtitleSeconds(value) {
+  const clean = String(value || '').trim().replace(',', '.');
+  const match = /^(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$/.exec(clean);
+  if (!match) return NaN;
+  const hours = Number(match[1] || 0);
+  const minutes = Number(match[2] || 0);
+  const seconds = Number(match[3] || 0);
+  const fraction = Number((match[4] || '0').padEnd(3, '0').slice(0, 3)) / 1000;
+  return hours * 3600 + minutes * 60 + seconds + fraction;
+}
+
+function parseSubtitles(text, ext) {
+  const source = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const cues = [];
+  if (ext === 'ass' || ext === 'ssa') {
+    const section = source.split(/\[Events\]/i)[1] || '';
+    const formatLine = /^Format:\s*(.+)$/im.exec(section);
+    const fields = formatLine ? formatLine[1].split(',').map((field) => field.trim().toLowerCase()) : [];
+    const startIndex = Math.max(0, fields.indexOf('start'));
+    const endIndex = Math.max(1, fields.indexOf('end'));
+    const textIndex = Math.max(2, fields.indexOf('text'));
+    for (const line of section.split('\n')) {
+      const match = /^Dialogue:\s*(.+)$/i.exec(line.trim());
+      if (!match) continue;
+      const parts = match[1].split(',');
+      if (parts.length <= textIndex) continue;
+      const start = subtitleSeconds(parts[startIndex]);
+      const end = subtitleSeconds(parts[endIndex]);
+      const body = parts.slice(textIndex).join(',').replace(/\{[^}]*\}/g, '').replace(/\\N/gi, '\n').trim();
+      if (Number.isFinite(start) && Number.isFinite(end) && body) cues.push({ start, end, text: body });
+    }
+    return cues;
+  }
+
+  const blocks = source.split(/\n{2,}/);
+  for (const block of blocks) {
+    const lines = block.split('\n').filter((line) => line.trim());
+    if (!lines.length || /^WEBVTT/i.test(lines[0])) continue;
+    const timingIndex = lines.findIndex((line) => line.includes('-->'));
+    if (timingIndex < 0) continue;
+    const [from, to] = lines[timingIndex].split('-->');
+    const start = subtitleSeconds(from);
+    const end = subtitleSeconds(String(to || '').trim().split(/\s+/)[0]);
+    const body = lines.slice(timingIndex + 1).join('\n').replace(/<[^>]+>/g, '').trim();
+    if (Number.isFinite(start) && Number.isFinite(end) && body) cues.push({ start, end, text: body });
+  }
+  return cues;
+}
+
+function subtitleStamp(seconds, comma = false) {
+  const value = Math.max(0, Number(seconds) || 0);
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  const whole = Math.floor(value % 60);
+  const millis = Math.round((value - Math.floor(value)) * 1000);
+  const fraction = String(millis).padStart(3, '0');
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(whole).padStart(2, '0')}${comma ? ',' : '.'}${fraction}`;
+}
+
+function serializeSubtitles(cues, target, title) {
+  if (target === 'txt') return cues.map((cue) => cue.text).join('\n\n');
+  if (target === 'srt') {
+    return cues.map((cue, index) => `${index + 1}\n${subtitleStamp(cue.start, true)} --> ${subtitleStamp(cue.end, true)}\n${cue.text}`).join('\n\n') + '\n';
+  }
+  if (target === 'vtt') {
+    return `WEBVTT\n\n${cues.map((cue) => `${subtitleStamp(cue.start)} --> ${subtitleStamp(cue.end)}\n${cue.text}`).join('\n\n')}\n`;
+  }
+  if (target === 'ass') {
+    const header = `[Script Info]\nTitle: ${title || 'Converted subtitles'}\nScriptType: v4.00+\nWrapStyle: 0\nPlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,1,2,20,20,30,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n`;
+    const assStamp = (value) => {
+      const total = Math.max(0, Number(value) || 0);
+      const hours = Math.floor(total / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const seconds = Math.floor(total % 60);
+      const centis = Math.min(99, Math.round((total - Math.floor(total)) * 100));
+      return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+    };
+    return header + cues.map((cue) => `Dialogue: 0,${assStamp(cue.start)},${assStamp(cue.end)},Default,,0,0,0,,${cue.text.replace(/\n/g, '\\N')}`).join('\n') + '\n';
+  }
+  throw new Error('Unsupported subtitle target');
+}
+
+async function convertSubtitle(item, target) {
+  const text = await item.file.text();
+  const cues = parseSubtitles(text, item.ext);
+  if (!cues.length) throw new Error('No subtitle cues were found in this file');
+  const output = serializeSubtitles(cues, target, baseName(item.name));
+  const blob = new Blob([output], { type: MIME[target] || 'text/plain' });
+  return {
+    blob,
+    name: `${baseName(item.name)}.${target}`,
+    size: blob.size,
+    kind: 'subtitle',
+    text: output,
+    preview: output.split('\n').slice(0, 18).join('\n'),
+    note: `${cues.length} cues`,
+  };
+}
+
+/* =============================================================================
+   FONTS (TTF / OTF / WOFF2)
+   ========================================================================== */
+
+function sfntInfo(bytes) {
+  if (!bytes || bytes.length < 12) return { flavor: 'unknown', family: '', subfamily: '' };
+  const signature = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  let flavor = 'OpenType (CFF)';
+  if (signature === '\u0000\u0001\u0000\u0000') flavor = 'TrueType';
+  else if (signature === 'true' || signature === 'typ1') flavor = 'TrueType';
+  else if (signature === 'OTTO') flavor = 'OpenType (CFF)';
+  else if (signature === 'wOF2') flavor = 'WOFF2';
+
+  let family = '';
+  let subfamily = '';
+  try {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const tableCount = view.getUint16(4);
+    let nameOffset = -1;
+    let nameLength = 0;
+    for (let index = 0; index < tableCount; index += 1) {
+      const offset = 12 + index * 16;
+      const tag = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+      if (tag === 'name') {
+        nameOffset = view.getUint32(offset + 8);
+        nameLength = view.getUint32(offset + 12);
+        break;
+      }
+    }
+    if (nameOffset >= 0 && nameOffset + nameLength <= bytes.length) {
+      const count = view.getUint16(nameOffset + 2);
+      const strings = nameOffset + view.getUint16(nameOffset + 4);
+      const names = new Map();
+      for (let index = 0; index < count; index += 1) {
+        const record = nameOffset + 6 + index * 12;
+        if (record + 12 > bytes.length) break;
+        const platform = view.getUint16(record);
+        const nameId = view.getUint16(record + 6);
+        const length = view.getUint16(record + 8);
+        const offset = strings + view.getUint16(record + 10);
+        if (offset + length > bytes.length) continue;
+        if (nameId !== 1 && nameId !== 2 && nameId !== 6) continue;
+        let value = '';
+        if (platform === 3) {
+          for (let i = 0; i < length; i += 2) value += String.fromCharCode((bytes[offset + i] << 8) | bytes[offset + i + 1]);
+        } else {
+          for (let i = 0; i < length; i += 1) value += String.fromCharCode(bytes[offset + i]);
+        }
+        if (!names.has(nameId)) names.set(nameId, value.replace(/\u0000/g, ''));
+      }
+      family = names.get(1) || names.get(6) || '';
+      subfamily = names.get(2) || '';
+    }
+  } catch (_) {
+    /* a damaged name table should not block conversion */
+  }
+  return { flavor, family, subfamily };
+}
+
+async function convertFont(item, target) {
+  let bytes = new Uint8Array(await item.file.arrayBuffer());
+  let info = sfntInfo(bytes);
+  let flavor = info.flavor;
+
+  if (item.ext === 'woff2' || bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && bytes[3] === 0x32) {
+    const { decompress } = await loadWoff2Engine();
+    const raw = await decompress(bytes);
+    bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+    info = sfntInfo(bytes);
+    flavor = info.flavor;
+  }
+
+  if (target === 'woff2') {
+    const { compress } = await loadWoff2Engine();
+    const compressed = await compress(bytes);
+    const output = compressed instanceof Uint8Array ? compressed : new Uint8Array(compressed);
+    return {
+      blob: new Blob([output], { type: MIME.woff2 }),
+      name: `${baseName(item.name)}.woff2`,
+      size: output.length,
+      kind: 'font',
+      note: `${info.family || 'Font'}${info.subfamily ? ` ${info.subfamily}` : ''} · WOFF2`,
+    };
+  }
+
+  if (target === 'ttf' && flavor !== 'TrueType') {
+    throw new Error('This font uses CFF outlines. Browsers can repackage it as OTF or WOFF2, but cannot rebuild CFF outlines as TrueType');
+  }
+
+  const output = bytes;
+  const blob = new Blob([output], { type: MIME[target] || 'font/ttf' });
+  return {
+    blob,
+    name: `${baseName(item.name)}.${target}`,
+    size: output.length,
+    kind: 'font',
+    note: `${info.family || 'Font'}${info.subfamily ? ` ${info.subfamily}` : ''} · ${flavor}`,
+  };
+}
+
+/* =============================================================================
    ARCHIVES (JSZip)
    ========================================================================== */
 
-async function convertArchive(item, target) {
-  if (!window.JSZip) throw new Error('JSZip is unavailable — check your connection and reload');
+function parseTar(bytes) {
+  const decoder = new TextDecoder('utf-8');
+  const entries = [];
+  let offset = 0;
+  let longName = '';
+  while (offset + 512 <= bytes.length) {
+    const header = bytes.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) break;
+    const field = (start, length) => decoder.decode(header.subarray(start, start + length)).replace(/\u0000.*$/s, '').trim();
+    const size = parseInt(field(124, 12) || '0', 8) || 0;
+    const type = String.fromCharCode(header[156] || 48);
+    const name = longName || field(0, 100);
+    const prefix = field(345, 155);
+    const fullName = prefix ? `${prefix}/${name}` : name;
+    const dataStart = offset + 512;
+    const dataEnd = Math.min(bytes.length, dataStart + size);
+    if (type === 'L') {
+      longName = decoder.decode(bytes.subarray(dataStart, dataEnd)).replace(/\u0000.*$/s, '').trim();
+    } else {
+      longName = '';
+      if ((type === '0' || type === '\u0000' || type === '7') && fullName) {
+        entries.push({ name: fullName, size, bytes: bytes.slice(dataStart, dataEnd) });
+      }
+    }
+    offset = dataStart + Math.ceil(size / 512) * 512;
+  }
+  return entries;
+}
 
+function buildTar(entries) {
+  const blocks = [];
+  const encoder = new TextEncoder();
+  const octal = (value, length) => Math.max(0, Math.floor(Number(value) || 0)).toString(8).padStart(length - 1, '0') + '\u0000';
+  for (const entry of entries) {
+    const data = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes || []);
+    const header = new Uint8Array(512);
+    let name = entry.name.replace(/^\/+/, '');
+    let prefix = '';
+    if (encoder.encode(name).length > 100) {
+      const parts = name.split('/');
+      prefix = parts.slice(0, -1).join('/');
+      name = parts[parts.length - 1];
+    }
+    header.set(encoder.encode(name).subarray(0, 100), 0);
+    header.set(encoder.encode(prefix).subarray(0, 155), 345);
+    header.set(encoder.encode(octal(0o644, 8)), 100);
+    header.set(encoder.encode(octal(0, 8)), 108);
+    header.set(encoder.encode(octal(0, 8)), 116);
+    header.set(encoder.encode(octal(data.length, 12)), 124);
+    header.set(encoder.encode(octal(Math.floor(Date.now() / 1000), 12)), 136);
+    header.fill(32, 148, 156);
+    header[156] = 48;
+    header.set(encoder.encode('ustar\u000000'), 257);
+    header.set(encoder.encode('00'), 263);
+    let checksum = 0;
+    for (const byte of header) checksum += byte;
+    header.set(encoder.encode(checksum.toString(8).padStart(6, '0') + '\u0000 '), 148);
+    blocks.push(header, data);
+    const padding = (512 - (data.length % 512)) % 512;
+    if (padding) blocks.push(new Uint8Array(padding));
+  }
+  blocks.push(new Uint8Array(1024));
+  return new Blob(blocks, { type: MIME.tar });
+}
+
+async function read7z(item) {
+  const factory = await loadSevenZip();
+  const sevenZip = await factory({
+    locateFile: (file) => new URL(file, 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/').href,
+    print: () => {},
+    printErr: () => {},
+  });
+  cacheEngineAssets(['https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.wasm']);
+  const input = new Uint8Array(await item.file.arrayBuffer());
+  const stream = sevenZip.FS.open('input.7z', 'w+');
+  sevenZip.FS.write(stream, input, 0, input.length);
+  sevenZip.FS.close(stream);
+  sevenZip.FS.mkdir('out');
+  try {
+    sevenZip.callMain(['x', 'input.7z', '-oout', '-y']);
+  } catch (err) {
+    if (!/ExitStatus|exit/i.test(String(err && err.message))) throw err;
+  }
+  const entries = [];
+  const walk = (directory, prefix = '') => {
+    for (const name of sevenZip.FS.readdir(directory)) {
+      if (name === '.' || name === '..') continue;
+      const path = `${directory}/${name}`;
+      const stat = sevenZip.FS.stat(path);
+      if (sevenZip.FS.isDir(stat.mode)) walk(path, `${prefix}${name}/`);
+      else entries.push({ name: `${prefix}${name}`, size: stat.size, bytes: sevenZip.FS.readFile(path) });
+    }
+  };
+  walk('out');
+  return entries;
+}
+
+async function build7z(entries) {
+  const factory = await loadSevenZip();
+  const sevenZip = await factory({
+    locateFile: (file) => new URL(file, 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/').href,
+    print: () => {},
+    printErr: () => {},
+  });
+  cacheEngineAssets(['https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/7zz.wasm']);
+  sevenZip.FS.mkdir('work');
+  const names = [];
+  const used = new Set();
+  for (const entry of entries) {
+    const clean = String(entry.name || 'file').replace(/\\/g, '/').split('/').filter((part) => part && part !== '.' && part !== '..').join('/') || 'file';
+    let name = clean;
+    let counter = 1;
+    while (used.has(name)) {
+      const dot = clean.lastIndexOf('.');
+      name = dot > 0 ? `${clean.slice(0, dot)}-${counter}${clean.slice(dot)}` : `${clean}-${counter}`;
+      counter += 1;
+    }
+    used.add(name);
+    const path = `work/${name}`;
+    const parts = name.split('/');
+    let directory = 'work';
+    for (const part of parts.slice(0, -1)) {
+      directory += `/${part}`;
+      try { sevenZip.FS.mkdir(directory); } catch (_) { /* exists */ }
+    }
+    const data = entry.bytes instanceof Uint8Array ? entry.bytes : new Uint8Array(entry.bytes || []);
+    sevenZip.FS.writeFile(path, data);
+    names.push(name);
+  }
+  try {
+    sevenZip.FS.chdir('work');
+    sevenZip.callMain(['a', '../output.7z', ...names, '-t7z', '-mx=5', '-y']);
+    sevenZip.FS.chdir('/');
+  } catch (err) {
+    sevenZip.FS.chdir('/');
+    if (!/ExitStatus|exit/i.test(String(err && err.message))) throw err;
+  }
+  const bytes = sevenZip.FS.readFile('output.7z');
+  if (!bytes || !bytes.length) throw new Error('7-Zip could not create the archive');
+  return new Blob([bytes], { type: MIME['7z'] });
+}
+
+async function readArchiveEntries(item) {
+  if (item.ext === '7z') {
+    const entries = await read7z(item);
+    return entries.map((entry) => ({ ...entry, file: null }));
+  }
+  if (item.ext === 'tar') {
+    const entries = parseTar(new Uint8Array(await item.file.arrayBuffer()));
+    return entries.map((entry) => ({ ...entry, file: null }));
+  }
+  if (!window.JSZip) throw new Error('JSZip is unavailable — check your connection and reload');
   let zip;
   try {
     zip = await JSZip.loadAsync(await item.file.arrayBuffer());
   } catch (err) {
     throw new Error('This archive could not be read: ' + (err.message || 'invalid ZIP data'));
   }
+  return Object.values(zip.files)
+    .filter((entry) => !entry.dir)
+    .map((entry) => ({ name: entry.name, size: Number(entry._data && entry._data.uncompressedSize) || 0, file: entry }));
+}
 
-  const files = Object.values(zip.files).filter((entry) => !entry.dir);
+async function archiveEntryBytes(entry) {
+  if (entry.bytes instanceof Uint8Array) return entry.bytes;
+  if (entry.file && typeof entry.file.async === 'function') return entry.file.async('uint8array');
+  throw new Error('That archive entry is no longer available');
+}
+
+async function convertArchive(item, target) {
+  const files = await readArchiveEntries(item);
   if (!files.length) throw new Error('This archive contains no files');
 
   if (target === 'inspect') {
-    const entries = files.slice(0, MAX_ZIP_ENTRIES).map((entry) => ({
-      name: entry.name,
-      size: Number(entry._data && entry._data.uncompressedSize) || 0,
-      file: entry,
-    }));
-    const total = files.reduce((sum, entry) => sum + (Number(entry._data && entry._data.uncompressedSize) || 0), 0);
+    const entries = files.slice(0, MAX_ZIP_ENTRIES);
+    const total = files.reduce((sum, entry) => sum + (entry.size || 0), 0);
     item.entries = entries;
     return {
       blob: null,
@@ -2476,20 +4003,26 @@ async function convertArchive(item, target) {
   }
 
   if (target === 'zip') {
+    if (!window.JSZip) throw new Error('JSZip is unavailable — check your connection and reload');
     const output = new JSZip();
     const used = new Set();
-    for (const entry of files) {
-      const data = await entry.async('uint8array');
-      output.file(uniqueName(entry.name, used), data);
-    }
+    for (const entry of files) output.file(uniqueName(entry.name, used), await archiveEntryBytes(entry));
     const blob = await output.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    return {
-      blob,
-      name: `${baseName(item.name)}.repacked.zip`,
-      size: blob.size,
-      kind: 'archive',
-      preview: `${files.length} entries recompressed locally`,
-    };
+    return { blob, name: `${baseName(item.name)}.zip`, size: blob.size, kind: 'archive', preview: `${files.length} entries recompressed locally` };
+  }
+
+  if (target === 'tar') {
+    const loaded = [];
+    for (const entry of files) loaded.push({ name: entry.name, bytes: await archiveEntryBytes(entry) });
+    const blob = buildTar(loaded);
+    return { blob, name: `${baseName(item.name)}.tar`, size: blob.size, kind: 'archive', preview: `${files.length} entries packed as TAR` };
+  }
+
+  if (target === '7z') {
+    const loaded = [];
+    for (const entry of files) loaded.push({ name: entry.name, bytes: await archiveEntryBytes(entry) });
+    const blob = await build7z(loaded);
+    return { blob, name: `${baseName(item.name)}.7z`, size: blob.size, kind: 'archive', preview: `${files.length} entries packed as 7Z` };
   }
 
   throw new Error('Unsupported archive action');
@@ -2498,13 +4031,13 @@ async function convertArchive(item, target) {
 async function downloadZipEntry(item, index) {
   const entries = (item.result && item.result.entries) || item.entries || [];
   const entry = entries[index];
-  if (!entry || !entry.file) {
-    toast('That archive entry is no longer available — inspect the ZIP again', 'warn');
+  if (!entry) {
+    toast('That archive entry is no longer available — inspect the archive again', 'warn');
     return;
   }
   try {
-    const blob = await entry.file.async('blob');
-    downloadBlob(blob, entry.name.split('/').pop() || 'file');
+    const bytes = await archiveEntryBytes(entry);
+    downloadBlob(new Blob([bytes]), entry.name.split('/').pop() || 'file');
   } catch (err) {
     toast('Could not extract that entry: ' + err.message, 'err');
   }
@@ -2524,8 +4057,7 @@ async function extractArchive(item) {
     const zip = new JSZip();
     const used = new Set();
     for (const entry of entries) {
-      if (!entry.file) continue;
-      const data = await entry.file.async('uint8array');
+      const data = await archiveEntryBytes(entry);
       zip.file(uniqueName(entry.name, used), data);
     }
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
@@ -2573,7 +4105,9 @@ function historyIcon(extension) {
   if (AUDIO_EXTS.has(ext)) return 'music';
   if (DATA_EXTS.has(ext)) return 'table';
   if (DOC_EXTS.has(ext) || ext === 'pdf' || ext === 'docx') return 'file-text';
-  if (ext === 'zip') return 'archive';
+  if (SUB_EXTS.has(ext)) return 'captions';
+  if (FONT_EXTS.has(ext)) return 'type';
+  if (ARCHIVE_EXTS.has(ext)) return 'archive';
   return 'file';
 }
 
@@ -3085,6 +4619,131 @@ function initUnits() {
   }
 }
 
+function unitToBase(category, unit, value) {
+  const def = UNIT_DEFS[category];
+  if (!def) return NaN;
+  if (def.special === 'temperature') {
+    if (unit === '°F') return (value - 32) * 5 / 9;
+    if (unit === 'K') return value - 273.15;
+    if (unit === '°R') return (value - 491.67) * 5 / 9;
+    return value;
+  }
+  if (def.special === 'fuel') {
+    if (value === 0) return 0;
+    if (unit === 'km/L') return 100 / value;
+    if (unit === 'mpg (US)') return 235.214583 / value;
+    if (unit === 'mpg (UK)') return 282.480936 / value;
+    return value;
+  }
+  const factor = (def.units.find((entry) => entry[0] === unit) || [])[2];
+  return value * factor;
+}
+
+function unitFromBase(category, unit, base) {
+  const def = UNIT_DEFS[category];
+  if (!def) return NaN;
+  if (def.special === 'temperature') {
+    if (unit === '°F') return base * 9 / 5 + 32;
+    if (unit === 'K') return base + 273.15;
+    if (unit === '°R') return (base + 273.15) * 9 / 5;
+    return base;
+  }
+  if (def.special === 'fuel') {
+    if (base === 0) return 0;
+    if (unit === 'km/L') return 100 / base;
+    if (unit === 'mpg (US)') return 235.214583 / base;
+    if (unit === 'mpg (UK)') return 282.480936 / base;
+    return base;
+  }
+  const factor = (def.units.find((entry) => entry[0] === unit) || [])[2];
+  return base / factor;
+}
+
+function initUniversalUnits() {
+  const select = $('#unitCategory');
+  const search = $('#unitSearch');
+  const rows = $('#unitRows');
+  const note = $('#unitNote');
+  if (!select || !search || !rows) return;
+
+  select.innerHTML = '<option value="">All categories</option>' + Object.entries(UNIT_DEFS)
+    .map(([key, def]) => `<option value="${key}">${escapeHtml(def.label)}</option>`)
+    .join('');
+  select.value = 'length';
+
+  const totalUnits = Object.values(UNIT_DEFS).reduce((sum, def) => sum + def.units.length, 0);
+  if (note) note.textContent = `${Object.keys(UNIT_DEFS).length} categories · ${totalUnits} units · SI, US and imperial`;
+
+  const render = (seed = false) => {
+    const query = search.value.trim().toLowerCase();
+    const selected = select.value;
+    const visible = [];
+    for (const [key, def] of Object.entries(UNIT_DEFS)) {
+      if (!query && selected && key !== selected) continue;
+      for (const unit of def.units) {
+        const haystack = `${unit[0]} ${unit[1]} ${def.label}`.toLowerCase();
+        if (query && !haystack.includes(query)) continue;
+        visible.push({ category: key, def, unit });
+      }
+    }
+
+    if (!visible.length) {
+      rows.innerHTML = '<p class="unit-empty">No units match that search.</p>';
+      return;
+    }
+
+    rows.innerHTML = visible.map(({ category, def, unit }) => `
+      <label class="unit-row" data-cat="${category}" data-unit="${escapeHtml(unit[0])}">
+        <span class="unit-label">${escapeHtml(unit[1])}${query ? ` <span class="unit-cat-tag">${escapeHtml(def.label)}</span>` : ''}</span>
+        <input class="unit-input" data-uconv="1" inputmode="decimal" placeholder="0" autocomplete="off" />
+        <span class="unit-suffix">${escapeHtml(unit[0])}</span>
+      </label>`).join('');
+
+    if (seed) {
+      const category = visible[0].category;
+      const def = UNIT_DEFS[category];
+      const baseRow = visible.find((entry) => entry.unit[0] === def.base) || visible[0];
+      const input = rows.querySelector(`.unit-row[data-cat="${category}"][data-unit="${CSS.escape(baseRow.unit[0])}"] input`);
+      if (input) {
+        const seedValue = def.special === 'temperature' ? 20 : def.special === 'fuel' ? 5 : 1;
+        input.value = String(seedValue);
+        const base = unitToBase(category, baseRow.unit[0], seedValue);
+        rows.querySelectorAll(`.unit-row[data-cat="${category}"]`).forEach((row) => {
+          const field = row.querySelector('input');
+          if (field && field !== input) field.value = fmtNum(unitFromBase(category, row.dataset.unit, base));
+        });
+      }
+    }
+  };
+
+  rows.addEventListener('input', (event) => {
+    const input = event.target.closest('input[data-uconv]');
+    if (!input) return;
+    const row = input.closest('.unit-row');
+    const category = row.dataset.cat;
+    const value = parseFloat(String(input.value).replace(',', '.'));
+    if (!Number.isFinite(value)) {
+      rows.querySelectorAll(`.unit-row[data-cat="${category}"] input`).forEach((other) => {
+        if (other !== input) other.value = '';
+      });
+      return;
+    }
+    const base = unitToBase(category, row.dataset.unit, value);
+    rows.querySelectorAll(`.unit-row[data-cat="${category}"]`).forEach((other) => {
+      if (other === row) return;
+      const field = other.querySelector('input');
+      if (field) field.value = fmtNum(unitFromBase(category, other.dataset.unit, base));
+    });
+  });
+
+  select.addEventListener('change', () => {
+    search.value = '';
+    render(true);
+  });
+  search.addEventListener('input', debounce(() => render(false), 90));
+  render(true);
+}
+
 function parseHexColor(value) {
   let hex = String(value || '').trim().replace(/^#/, '');
   if (/^[0-9a-f]{3}$/i.test(hex)) hex = hex.split('').map((character) => character + character).join('');
@@ -3411,6 +5070,12 @@ function bindQueue() {
         break;
       }
 
+      case 'cancel':
+        state.cancelRequested = true;
+        await FFmpegRunner.cancel();
+        toast('Stopping the current job…', 'info');
+        break;
+
       case 'convert':
         await convertSingle(item);
         break;
@@ -3650,6 +5315,7 @@ function init() {
   initTheme();
 
   initUnits();
+  initUniversalUnits();
   initColor();
   syncQualityUI();
 

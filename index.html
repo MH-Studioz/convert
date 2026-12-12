@@ -140,7 +140,7 @@
       <div class="section-head">
         <div>
           <h1>Data &amp; code converter</h1>
-          <p>JSON, CSV, TSV, YAML, XML, NDJSON, Base64, URL encoding, JWT and SQL — converted live as you type.</p>
+          <p>JSON, CSV, TSV, YAML, XML, NDJSON, Base64, URL encoding, JWT and SQL — converted live as you type. Files can also open XLSX, ODS and PPTX.</p>
         </div>
       </div>
 
@@ -218,7 +218,7 @@
       <div class="section-head">
         <div>
           <h1>Unit &amp; developer converter</h1>
-          <p>Storage, time, frequency, CSS units and colour formats — type in any field and the rest follow.</p>
+          <p>19 categories — length, mass, temperature, energy, pressure, torque and more — plus CSS units and colour. Type in any field and the rest follow.</p>
         </div>
       </div>
 
@@ -321,6 +321,21 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="panel unit-card unit-universe">
+        <div class="unit-head">
+          <span class="mini-icon"><i data-lucide="scale"></i></span>
+          <div><h3>All unit categories</h3><p>Length, mass, temperature, energy, pressure, torque and more — SI and imperial</p></div>
+        </div>
+        <div class="unit-search-row">
+          <label class="unit-search" for="unitSearch">
+            <i data-lucide="search"></i>
+            <input id="unitSearch" type="search" placeholder="Search units or categories…" autocomplete="off" />
+          </label>
+          <select id="unitCategory" class="select" aria-label="Unit category"></select>
+        </div>
+        <div class="unit-rows" id="unitRows"></div>
+        <p class="unit-note" id="unitNote"></p>
       </div>
     </section>
 

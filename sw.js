@@ -2,7 +2,7 @@
    Caches the app shell and conversion engines so the app keeps working
    without a network connection after the first visit. */
 
-const VERSION = 'convert-v1';
+const VERSION = 'convert-v2';
 const CACHE = `convert-runtime-${VERSION}`;
 
 const SHELL = [
@@ -51,6 +51,25 @@ self.addEventListener('install', (event) => {
       }
     }));
     await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type !== 'cache-urls' || !Array.isArray(data.urls)) return;
+  const urls = data.urls.filter((url) => /^https?:\/\//.test(String(url))).slice(0, 20);
+  if (!urls.length) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(urls.map(async (url) => {
+      try {
+        if (await cache.match(url)) return;
+        const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+        if (response.ok || response.type === 'opaque') await cache.put(url, response);
+      } catch (_) {
+        /* the next online use will retry */
+      }
+    }));
   })());
 });
 
