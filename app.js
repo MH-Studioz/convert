@@ -172,6 +172,9 @@ const HISTORY_KEY = 'convert.history.v1';
 const MAX_FFMPEG_BYTES = 350 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 500;
 const ALL_SHEETS = '__all__';
+const MAX_PDF_BYTES = 250 * 1024 * 1024;
+const MAX_PDF_PAGES = 400;
+const PDF_THUMB_LIMIT = 36;
 
 const CDN = {
   ffmpegWorker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/814.ffmpeg.js',
@@ -498,6 +501,13 @@ const state = {
   pretty: true,
   view: 'files',
   cancelRequested: false,
+};
+
+const pdfState = {
+  sources: [],
+  pages: [],
+  busy: false,
+  resultUrl: '',
 };
 
 /* =============================================================================
@@ -3106,6 +3116,7 @@ const ENGINE_URLS = {
   woff2: 'https://cdn.jsdelivr.net/npm/woff2-encoder@2.0.0/+esm',
   sevenZip: 'https://cdn.jsdelivr.net/npm/7z-wasm@1.2.0/+esm',
   pptx: 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/+esm',
+  pdfLib: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm',
 };
 
 const engineModules = new Map();
@@ -3173,6 +3184,12 @@ async function loadPptxEngine() {
   const PptxGenJS = module.default || module.PptxGenJS || module;
   if (typeof PptxGenJS !== 'function') throw new Error('The PowerPoint writer did not load correctly');
   return PptxGenJS;
+}
+
+async function loadPdfLib() {
+  const module = await loadEngine('pdfLib');
+  if (!module.PDFDocument) throw new Error('The PDF writer did not load correctly');
+  return module;
 }
 
 /* =============================================================================
@@ -5365,6 +5382,604 @@ function initColor() {
 }
 
 /* =============================================================================
+   PDF TOOLKIT
+   ========================================================================== */
+
+function pdfBaseName() {
+  const first = pdfState.sources[0];
+  return first ? baseName(first.name) : 'converted';
+}
+
+function pdfSetStatus(text, isError = false) {
+  const node = $('#pdfStatus');
+  if (!node) return;
+  node.textContent = text;
+  node.classList.toggle('is-error', Boolean(isError));
+}
+
+function pdfUpdateButtons() {
+  $$('#view-pdf [data-pdf-action]').forEach((button) => {
+    button.disabled = pdfState.busy;
+  });
+}
+
+function pdfParsePages(value, total) {
+  const raw = String(value || '').trim();
+  if (!raw || /^all$/i.test(raw)) return Array.from({ length: total }, (_, index) => index + 1);
+  const picked = new Set();
+  raw.split(',').forEach((part) => {
+    const match = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!match) return;
+    let start = Number(match[1]);
+    let end = match[2] ? Number(match[2]) : start;
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+    if (start < 1 || end < 1 || start > total) return;
+    start = clamp(start, 1, total);
+    end = clamp(end, 1, total);
+    if (start > end) [start, end] = [end, start];
+    for (let page = start; page <= end; page += 1) picked.add(page);
+  });
+  return Array.from(picked).sort((a, b) => a - b);
+}
+
+function pdfSelectedPages() {
+  const positions = pdfParsePages($('#pdfRange')?.value, pdfState.pages.length);
+  return positions.map((position) => pdfState.pages[position - 1]).filter(Boolean);
+}
+
+function pdfSelectedSet() {
+  return new Set(pdfParsePages($('#pdfRange')?.value, pdfState.pages.length));
+}
+
+function pdfUpdateSelection() {
+  const selected = pdfSelectedSet();
+  $$('#pdfPages .pdf-page').forEach((card, index) => {
+    card.classList.toggle('is-selected', selected.has(index + 1));
+  });
+  const total = $('#pdfTotal');
+  if (total) {
+    total.textContent = `${pdfState.pages.length} ${pdfState.pages.length === 1 ? 'page' : 'pages'} · ${selected.size} selected`;
+  }
+}
+
+function pdfRenderSources() {
+  const list = $('#pdfDocs');
+  if (!list) return;
+  if (!pdfState.sources.length) {
+    list.innerHTML = '';
+    const clear = $('#pdfClear');
+    if (clear) clear.disabled = true;
+    return;
+  }
+  list.innerHTML = pdfState.sources.map((source) => {
+    const count = pdfState.pages.filter((page) => page.source === source).length;
+    return `
+      <div class="pdf-doc">
+        <i data-lucide="${source.kind === 'image' ? 'image' : 'file-text'}"></i>
+        <div class="pdf-doc-main">
+          <span class="pdf-doc-name" title="${escapeHtml(source.name)}">${escapeHtml(source.name)}</span>
+          <span class="pdf-doc-meta">${count} ${count === 1 ? 'page' : 'pages'} · ${fmtBytes(source.file.size)}</span>
+        </div>
+        <button class="icon-btn" type="button" data-pdf-remove-source="${source.id}" title="Remove ${escapeHtml(source.name)}" aria-label="Remove ${escapeHtml(source.name)}"><i data-lucide="x"></i></button>
+      </div>`;
+  }).join('');
+  const clear = $('#pdfClear');
+  if (clear) clear.disabled = false;
+  refreshIcons();
+}
+
+function pdfPageCard(page, index, total, selected) {
+  const thumb = page.thumb
+    ? `<img src="${page.thumb}" alt="" loading="lazy" />`
+    : '<i data-lucide="file-text"></i>';
+  return `
+    <article class="pdf-page${selected.has(index + 1) ? ' is-selected' : ''}" data-page-id="${page.id}" style="--pdf-rot:${page.rotation || 0}deg">
+      <div class="pdf-thumb" data-page-id="${page.id}">${thumb}</div>
+      <div class="pdf-page-meta"><strong>Page ${index + 1}</strong><span>${page.kind === 'pdf' ? `p.${page.pageIndex + 1}` : 'image'}</span></div>
+      <div class="pdf-page-tools">
+        <button class="icon-btn" type="button" data-pdf-page-act="rotate" data-page-id="${page.id}" title="Rotate this page 90°" aria-label="Rotate page ${index + 1}"><i data-lucide="rotate-cw"></i></button>
+        <button class="icon-btn" type="button" data-pdf-page-act="up" data-page-id="${page.id}" title="Move this page up" aria-label="Move page ${index + 1} up"${index === 0 ? ' disabled' : ''}><i data-lucide="arrow-up"></i></button>
+        <button class="icon-btn" type="button" data-pdf-page-act="down" data-page-id="${page.id}" title="Move this page down" aria-label="Move page ${index + 1} down"${index === total - 1 ? ' disabled' : ''}><i data-lucide="arrow-down"></i></button>
+        <button class="icon-btn" type="button" data-pdf-page-act="remove" data-page-id="${page.id}" title="Remove this page" aria-label="Remove page ${index + 1}"><i data-lucide="trash-2"></i></button>
+      </div>
+    </article>`;
+}
+
+function pdfRenderPages() {
+  const wrap = $('#pdfPages');
+  if (!wrap) return;
+  if (!pdfState.pages.length) {
+    wrap.innerHTML = '<div class="pdf-empty"><i data-lucide="file-text"></i><p>Add a PDF or an image to start.</p></div>';
+    const total = $('#pdfTotal');
+    if (total) total.textContent = '0 pages';
+    pdfUpdateButtons();
+    refreshIcons();
+    return;
+  }
+  const selected = pdfSelectedSet();
+  wrap.innerHTML = pdfState.pages.map((page, index) => pdfPageCard(page, index, pdfState.pages.length, selected)).join('');
+  pdfUpdateSelection();
+  pdfUpdateButtons();
+  refreshIcons();
+}
+
+function pdfDisposeSource(source) {
+  try {
+    if (source.pdfjsDoc) source.pdfjsDoc.destroy();
+  } catch (_) {
+    /* the source is already gone */
+  }
+  if (source.thumbUrl) {
+    try {
+      URL.revokeObjectURL(source.thumbUrl);
+    } catch (_) {
+      /* ignore */
+    }
+    source.thumbUrl = '';
+  }
+}
+
+async function pdfRenderThumbs() {
+  if (!window.pdfjsLib) return;
+  const pending = pdfState.pages.filter((page) => page.kind === 'pdf' && !page.thumb).slice(0, PDF_THUMB_LIMIT);
+  for (const page of pending) {
+    try {
+      const source = page.source;
+      const pdfPage = await source.pdfjsDoc.getPage(page.pageIndex + 1);
+      const baseViewport = pdfPage.getViewport({ scale: 1 });
+      const scale = Math.min(1.1, 120 / baseViewport.width);
+      const viewport = pdfPage.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(viewport.width));
+      canvas.height = Math.max(1, Math.round(viewport.height));
+      // pdf.js yields with requestAnimationFrame; a hidden tab would otherwise
+      // hold every thumbnail forever. Timer yields keep background tabs working.
+      const originalRaf = window.requestAnimationFrame;
+      window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(performance.now()), 0);
+      try {
+        await pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      } finally {
+        window.requestAnimationFrame = originalRaf;
+      }
+      page.thumb = canvas.toDataURL('image/jpeg', 0.72);
+      const holder = document.querySelector(`.pdf-thumb[data-page-id="${page.id}"]`);
+      if (holder) holder.innerHTML = `<img src="${page.thumb}" alt="" loading="lazy" />`;
+    } catch (_) {
+      /* a missing thumbnail does not block the page */
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+async function pdfAddFiles(fileList) {
+  if (pdfState.busy) {
+    toast('Wait for the current PDF job to finish', 'warn');
+    return;
+  }
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  let added = 0;
+  for (const file of files) {
+    if (file.size > MAX_PDF_BYTES) {
+      toast(`${file.name} is larger than ${fmtBytes(MAX_PDF_BYTES)}`, 'warn');
+      continue;
+    }
+    const ext = extOf(file.name);
+    const isPdf = file.type === 'application/pdf' || ext === 'pdf';
+    const isImage = IMAGE_EXTS.has(ext) || String(file.type || '').startsWith('image/');
+    if (!isPdf && !isImage) {
+      toast(`${file.name}: choose a PDF or image`, 'warn');
+      continue;
+    }
+    if (pdfState.pages.length >= MAX_PDF_PAGES) {
+      toast(`The toolkit holds up to ${MAX_PDF_PAGES} pages at a time`, 'warn');
+      break;
+    }
+    try {
+      if (isPdf) {
+        if (!window.pdfjsLib) throw new Error('The PDF reader did not load');
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = CDN.pdfWorker;
+        const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+        const numPages = doc.numPages;
+        if (pdfState.pages.length + numPages > MAX_PDF_PAGES) {
+          doc.destroy();
+          throw new Error(`adds ${numPages} pages; the limit is ${MAX_PDF_PAGES}`);
+        }
+        const source = { id: uid(), name: file.name, file, ext, kind: 'pdf', pageCount: numPages, pdfjsDoc: doc };
+        pdfState.sources.push(source);
+        for (let pageIndex = 0; pageIndex < numPages; pageIndex += 1) {
+          pdfState.pages.push({ id: uid(), source, kind: 'pdf', pageIndex, rotation: 0, thumb: null });
+        }
+      } else {
+        const source = { id: uid(), name: file.name, file, ext, kind: 'image', pageCount: 1, pdfjsDoc: null, thumbUrl: URL.createObjectURL(file) };
+        pdfState.sources.push(source);
+        pdfState.pages.push({ id: uid(), source, kind: 'image', pageIndex: 0, rotation: 0, thumb: source.thumbUrl });
+      }
+      added += 1;
+    } catch (error) {
+      const message = String(error?.message || 'could not be opened');
+      const friendly = /password/i.test(message) ? 'this PDF needs a password' : message;
+      toast(`${file.name}: ${friendly}`, 'err');
+    }
+  }
+  if (!added) return;
+  pdfClearResult();
+  pdfRenderSources();
+  pdfRenderPages();
+  pdfSetStatus(`${added} ${added === 1 ? 'file' : 'files'} ready`);
+  pdfRenderThumbs();
+}
+
+function pdfRemoveSource(source) {
+  if (pdfState.busy) return;
+  pdfDisposeSource(source);
+  pdfState.sources = pdfState.sources.filter((entry) => entry !== source);
+  pdfState.pages = pdfState.pages.filter((page) => page.source !== source);
+  pdfClearResult();
+  pdfRenderSources();
+  pdfRenderPages();
+  pdfSetStatus(`${source.name} removed`);
+}
+
+function pdfRemovePage(page) {
+  if (pdfState.busy) return;
+  const index = pdfState.pages.indexOf(page);
+  if (index < 0) return;
+  pdfState.pages.splice(index, 1);
+  const source = page.source;
+  if (!pdfState.pages.some((entry) => entry.source === source)) {
+    pdfState.sources = pdfState.sources.filter((entry) => entry !== source);
+    pdfDisposeSource(source);
+  }
+  pdfClearResult();
+  pdfRenderSources();
+  pdfRenderPages();
+  pdfSetStatus('Page removed');
+}
+
+function pdfMovePage(page, direction) {
+  if (pdfState.busy) return;
+  const index = pdfState.pages.indexOf(page);
+  const next = index + direction;
+  if (index < 0 || next < 0 || next >= pdfState.pages.length) return;
+  [pdfState.pages[index], pdfState.pages[next]] = [pdfState.pages[next], pdfState.pages[index]];
+  pdfClearResult();
+  pdfRenderPages();
+  pdfSetStatus(`Moved page ${index + 1} ${direction < 0 ? 'up' : 'down'}`);
+}
+
+function pdfRotatePage(page) {
+  if (pdfState.busy) return;
+  page.rotation = (page.rotation + 90) % 360;
+  pdfClearResult();
+  pdfRenderPages();
+  pdfSetStatus(`Page ready to save at ${page.rotation || 0}°`);
+}
+
+function pdfClearAll() {
+  if (pdfState.busy) return;
+  pdfState.sources.forEach(pdfDisposeSource);
+  pdfState.sources = [];
+  pdfState.pages = [];
+  pdfClearResult();
+  pdfRenderSources();
+  pdfRenderPages();
+  pdfSetStatus('Add files to start.');
+}
+
+function pdfClearResult() {
+  if (pdfState.resultUrl) {
+    try {
+      URL.revokeObjectURL(pdfState.resultUrl);
+    } catch (_) {
+      /* ignore */
+    }
+    pdfState.resultUrl = '';
+  }
+  const node = $('#pdfResult');
+  if (node) {
+    node.hidden = true;
+    node.innerHTML = '';
+  }
+}
+
+function pdfShowResult(blob, name, note) {
+  pdfClearResult();
+  pdfState.resultUrl = URL.createObjectURL(blob);
+  const node = $('#pdfResult');
+  if (!node) return;
+  node.hidden = false;
+  node.innerHTML = `
+    <span class="pdf-result-note">${escapeHtml(note)}</span>
+    <span class="pdf-result-size">${fmtBytes(blob.size)}</span>
+    <a class="btn btn-xs btn-primary" href="${pdfState.resultUrl}" download="${escapeHtml(name)}"><i data-lucide="download"></i> Download</a>`;
+  refreshIcons();
+}
+
+async function pdfGetLibSource(source) {
+  if (source.libDoc) return source.libDoc;
+  if (!source.libDocPromise) {
+    source.libDocPromise = (async () => {
+      const lib = await loadPdfLib();
+      const doc = await lib.PDFDocument.load(await source.file.arrayBuffer(), { updateMetadata: false });
+      source.libDoc = doc;
+      return doc;
+    })().catch((error) => {
+      source.libDocPromise = null;
+      throw error;
+    });
+  }
+  return source.libDocPromise;
+}
+
+async function pdfImagePageData(page) {
+  const source = page.source;
+  if (source.imageData) return source.imageData;
+  const canvas = await drawImageToCanvas(source.file, 0, source.ext);
+  const jpeg = await canvasToBlob(flattenCanvas(canvas), 'image/jpeg', 0.92);
+  source.imageData = {
+    bytes: new Uint8Array(await jpeg.arrayBuffer()),
+    width: canvas.width,
+    height: canvas.height,
+  };
+  return source.imageData;
+}
+
+async function pdfAddImagePage(output, page, lib) {
+  const data = await pdfImagePageData(page);
+  const image = await output.embedJpg(data.bytes);
+  const mode = $('#pdfPageSize')?.value || 'fit';
+  let width;
+  let height;
+  let x;
+  let y;
+  let drawWidth;
+  let drawHeight;
+  if (mode === 'fit') {
+    let scale = 612 / Math.max(1, Math.min(data.width, data.height));
+    const maxSide = 1440;
+    scale = Math.min(scale, maxSide / Math.max(data.width, data.height));
+    width = data.width * scale;
+    height = data.height * scale;
+    x = 0;
+    y = 0;
+    drawWidth = width;
+    drawHeight = height;
+  } else {
+    const base = mode === 'letter' ? [612, 792] : [595.28, 841.89];
+    const landscape = data.width > data.height;
+    width = landscape ? base[1] : base[0];
+    height = landscape ? base[0] : base[1];
+    const margin = 24;
+    const scale = Math.min((width - margin * 2) / data.width, (height - margin * 2) / data.height);
+    drawWidth = data.width * scale;
+    drawHeight = data.height * scale;
+    x = (width - drawWidth) / 2;
+    y = (height - drawHeight) / 2;
+  }
+  const outputPage = output.addPage([width, height]);
+  outputPage.drawImage(image, { x, y, width: drawWidth, height: drawHeight });
+  if (page.rotation) outputPage.setRotation(lib.degrees(page.rotation));
+}
+
+async function pdfBuildDocument(pages, onProgress) {
+  if (!pages.length) throw new Error('Choose at least one page');
+  const lib = await loadPdfLib();
+  const output = await lib.PDFDocument.create();
+  for (let index = 0; index < pages.length; index += 1) {
+    const page = pages[index];
+    if (page.kind === 'pdf') {
+      let source;
+      try {
+        source = await pdfGetLibSource(page.source);
+        const [copied] = await output.copyPages(source, [page.pageIndex]);
+        const baseRotation = Number(copied.getRotation?.().angle || 0);
+        const rotation = (((baseRotation + Number(page.rotation || 0)) % 360) + 360) % 360;
+        copied.setRotation(lib.degrees(rotation));
+        output.addPage(copied);
+      } catch (error) {
+        const detail = /password|encrypt/i.test(String(error?.message)) ? 'needs a password' : 'could not be read';
+        throw new Error(`${page.source.name} ${detail}`);
+      }
+    } else {
+      await pdfAddImagePage(output, page, lib);
+    }
+    if (onProgress) onProgress(index + 1, pages.length);
+    if (index % 3 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const bytes = await output.save();
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
+async function pdfRun(label, worker) {
+  if (pdfState.busy) return;
+  pdfState.busy = true;
+  pdfClearResult();
+  pdfUpdateButtons();
+  pdfSetStatus(label);
+  try {
+    await worker();
+  } catch (error) {
+    const message = String(error?.message || 'The PDF job failed');
+    console.error('[pdf]', error);
+    pdfSetStatus(message, true);
+    toast(message, 'err');
+  } finally {
+    pdfState.busy = false;
+    pdfUpdateButtons();
+  }
+}
+
+async function pdfMergeAll() {
+  const pages = [...pdfState.pages];
+  if (!pages.length) {
+    toast('Add a PDF or image first', 'warn');
+    return;
+  }
+  await pdfRun('Preparing merge…', async () => {
+    const blob = await pdfBuildDocument(pages, (done, total) => pdfSetStatus(`Building page ${done} of ${total}…`));
+    pdfShowResult(blob, `${pdfBaseName()}-merged.pdf`, `${pages.length} pages merged`);
+    pdfSetStatus(`Merged ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`);
+  });
+}
+
+async function pdfExtractSelected() {
+  const pages = pdfSelectedPages();
+  if (!pages.length) {
+    pdfSetStatus('Enter a range such as 1-3,5', true);
+    toast('That range has no pages', 'warn');
+    return;
+  }
+  await pdfRun('Preparing extract…', async () => {
+    const blob = await pdfBuildDocument(pages, (done, total) => pdfSetStatus(`Building page ${done} of ${total}…`));
+    pdfShowResult(blob, `${pdfBaseName()}-pages.pdf`, `${pages.length} ${pages.length === 1 ? 'page' : 'pages'} extracted`);
+    pdfSetStatus(`Extracted ${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`);
+  });
+}
+
+function pdfRotateSelected() {
+  if (pdfState.busy) return;
+  const pages = pdfSelectedPages();
+  if (!pages.length) {
+    pdfSetStatus('Enter a range such as 1-3,5', true);
+    toast('That range has no pages', 'warn');
+    return;
+  }
+  const angle = Number($('#pdfAngle')?.value) || 90;
+  pages.forEach((page) => {
+    page.rotation = (page.rotation + angle) % 360;
+  });
+  pdfClearResult();
+  pdfRenderPages();
+  pdfSetStatus(`Rotated ${pages.length} ${pages.length === 1 ? 'page' : 'pages'} by ${angle}°`);
+}
+
+async function pdfSplitSelected() {
+  const pages = pdfSelectedPages();
+  if (!pages.length) {
+    pdfSetStatus('Enter a range such as 1-3,5', true);
+    toast('That range has no pages', 'warn');
+    return;
+  }
+  const mode = $('#pdfSplitMode')?.value === 'each' ? 'each' : 'every';
+  const size = clamp(Number($('#pdfSplitSize')?.value) || 2, 1, 999);
+  const groups = [];
+  if (mode === 'each') {
+    pages.forEach((page) => groups.push([page]));
+  } else {
+    for (let index = 0; index < pages.length; index += size) groups.push(pages.slice(index, index + size));
+  }
+  await pdfRun('Preparing split…', async () => {
+    const outputs = [];
+    for (let index = 0; index < groups.length; index += 1) {
+      pdfSetStatus(`Building part ${index + 1} of ${groups.length}…`);
+      outputs.push(await pdfBuildDocument(groups[index]));
+    }
+    if (outputs.length === 1) {
+      pdfShowResult(outputs[0], `${pdfBaseName()}-split.pdf`, `${pages.length} ${pages.length === 1 ? 'page' : 'pages'} in one PDF`);
+    } else {
+      if (!window.JSZip) throw new Error('The ZIP writer did not load');
+      const zip = new window.JSZip();
+      outputs.forEach((blob, index) => zip.file(`${pdfBaseName()}-part-${index + 1}.pdf`, blob));
+      const blob = await zip.generateAsync({ type: 'blob' });
+      pdfShowResult(blob, `${pdfBaseName()}-split.zip`, `${outputs.length} PDFs in a ZIP`);
+    }
+    pdfSetStatus(`Split ${pages.length} ${pages.length === 1 ? 'page' : 'pages'} into ${outputs.length} ${outputs.length === 1 ? 'file' : 'files'}`);
+  });
+}
+
+async function pdfImagesToPdf() {
+  const images = pdfState.pages.filter((page) => page.kind === 'image');
+  if (!images.length) {
+    toast('Add an image first', 'warn');
+    return;
+  }
+  await pdfRun('Preparing image PDF…', async () => {
+    const blob = await pdfBuildDocument(images, (done, total) => pdfSetStatus(`Placing image ${done} of ${total}…`));
+    pdfShowResult(blob, `${pdfBaseName()}-images.pdf`, `${images.length} ${images.length === 1 ? 'image' : 'images'} in one PDF`);
+    pdfSetStatus(`Made a PDF from ${images.length} ${images.length === 1 ? 'image' : 'images'}`);
+  });
+}
+
+function pdfBindTool() {
+  const drop = $('#pdfDrop');
+  const input = $('#pdfInput');
+  if (!drop || !input) return;
+
+  const choose = () => input.click();
+  drop.addEventListener('click', choose);
+  drop.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      choose();
+    }
+  });
+  input.addEventListener('change', () => {
+    pdfAddFiles(input.files);
+    input.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach((type) => {
+    drop.addEventListener(type, (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      drop.classList.add('is-dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach((type) => {
+    drop.addEventListener(type, (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      drop.classList.remove('is-dragover');
+    });
+  });
+  drop.addEventListener('drop', (event) => {
+    pdfAddFiles(event.dataTransfer?.files);
+  });
+
+  $('#pdfClear')?.addEventListener('click', pdfClearAll);
+  $('#pdfRange')?.addEventListener('input', pdfUpdateSelection);
+  $('#pdfMerge')?.addEventListener('click', pdfMergeAll);
+  $('#pdfExtract')?.addEventListener('click', pdfExtractSelected);
+  $('#pdfRotate')?.addEventListener('click', pdfRotateSelected);
+  $('#pdfSplit')?.addEventListener('click', pdfSplitSelected);
+  $('#pdfImages')?.addEventListener('click', pdfImagesToPdf);
+
+  const splitMode = $('#pdfSplitMode');
+  const splitSize = $('#pdfSplitSize');
+  const syncSplit = () => {
+    if (!splitMode || !splitSize) return;
+    const each = splitMode.value === 'each';
+    splitSize.disabled = each;
+    splitSize.title = each ? 'One file per page' : 'Pages per split file';
+  };
+  splitMode?.addEventListener('change', syncSplit);
+  syncSplit();
+
+  $('#pdfDocs')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-pdf-remove-source]');
+    if (!button) return;
+    const source = pdfState.sources.find((entry) => entry.id === button.dataset.pdfRemoveSource);
+    if (source) pdfRemoveSource(source);
+  });
+
+  $('#pdfPages')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-pdf-page-act]');
+    if (!button || pdfState.busy) return;
+    const page = pdfState.pages.find((entry) => entry.id === button.dataset.pageId);
+    if (!page) return;
+    const action = button.dataset.pdfPageAct;
+    if (action === 'rotate') pdfRotatePage(page);
+    else if (action === 'up') pdfMovePage(page, -1);
+    else if (action === 'down') pdfMovePage(page, 1);
+    else if (action === 'remove') pdfRemovePage(page);
+  });
+
+  pdfRenderSources();
+  pdfRenderPages();
+}
+
+/* =============================================================================
    VIEW SWITCHING & EVENT WIRING
    ========================================================================== */
 
@@ -5798,6 +6413,7 @@ function init() {
   bindOptions();
   bindLogControls();
   bindDataTool();
+  pdfBindTool();
   bindHistoryControls();
   initTheme();
 
