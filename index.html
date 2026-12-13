@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 
   <!-- Conversion engines are UMD globals so the app runs with zero build tooling -->
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.74.0/dist/umd/lucide.min.js"></script>
@@ -34,7 +34,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 
 <body class="app">
@@ -55,6 +55,9 @@
         <nav class="mode-switch" aria-label="Workspace mode">
           <button class="mode-btn is-active" type="button" data-view="files" title="File converter">
             <i data-lucide="folder-open"></i><span>Files</span>
+          </button>
+          <button class="mode-btn" type="button" data-view="pdf" title="PDF toolkit">
+            <i data-lucide="file-text"></i><span>PDF</span>
           </button>
           <button class="mode-btn" type="button" data-view="data" title="Data and text converter">
             <i data-lucide="braces"></i><span>Data</span>
@@ -133,6 +136,79 @@
         </div>
         <div class="queue" id="queueList"></div>
       </section>
+    </section>
+
+    <!-- ============================ PDF TOOLKIT ============================ -->
+    <section class="view" id="view-pdf" hidden>
+      <div class="section-head">
+        <div>
+          <h1>PDF toolkit</h1>
+          <p>Merge, split, extract, rotate, reorder and turn images into PDF. Every page stays in this tab.</p>
+        </div>
+      </div>
+
+      <div class="pdf-grid">
+        <div class="panel pdf-side">
+          <div class="pdf-drop" id="pdfDrop" role="button" tabindex="0" aria-label="Choose PDFs or images">
+            <i data-lucide="file-plus-2"></i>
+            <strong>Drop PDFs or images</strong>
+            <span>or click to choose files</span>
+          </div>
+          <input type="file" id="pdfInput" multiple accept=".pdf,application/pdf,image/*" class="visually-hidden" aria-hidden="true" tabindex="-1" />
+          <div class="pdf-docs" id="pdfDocs"></div>
+          <div class="pdf-source-actions">
+            <button class="btn btn-xs btn-ghost" id="pdfClear" type="button"><i data-lucide="trash-2"></i> Clear all</button>
+          </div>
+          <p class="tool-foot"><i data-lucide="lock"></i> Pages stay local. The PDF writer loads only when you export.</p>
+        </div>
+
+        <div class="panel pdf-main">
+          <div class="pdf-top">
+            <label class="pdf-field" for="pdfRange">
+              <span>Pages <em id="pdfTotal">0 pages</em></span>
+              <input id="pdfRange" class="field mono" placeholder="all or 1-3,5" autocomplete="off" />
+            </label>
+            <label class="pdf-field" for="pdfAngle">
+              <span>Rotate by</span>
+              <select id="pdfAngle" class="select">
+                <option value="90">90° clockwise</option>
+                <option value="180">180°</option>
+                <option value="270">270°</option>
+              </select>
+            </label>
+            <label class="pdf-field" for="pdfPageSize">
+              <span>Image page</span>
+              <select id="pdfPageSize" class="select">
+                <option value="fit">Fit image</option>
+                <option value="a4">A4</option>
+                <option value="letter">Letter</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="pdf-pages" id="pdfPages">
+            <div class="pdf-empty"><i data-lucide="file-text"></i><p>Add a PDF or an image to start.</p></div>
+          </div>
+
+          <div class="pdf-actions">
+            <button class="btn btn-sm btn-ghost" id="pdfRotate" type="button" data-pdf-action><i data-lucide="rotate-cw"></i> Rotate selected</button>
+            <button class="btn btn-sm btn-ghost" id="pdfExtract" type="button" data-pdf-action><i data-lucide="file-output"></i> Extract selected</button>
+            <div class="pdf-split">
+              <select id="pdfSplitMode" class="select" aria-label="Split mode">
+                <option value="each">Each page</option>
+                <option value="every" selected>Every N pages</option>
+              </select>
+              <input id="pdfSplitSize" class="field pdf-size" type="number" min="1" max="999" step="1" value="2" inputmode="numeric" aria-label="Pages per split file" />
+              <button class="btn btn-sm btn-ghost" id="pdfSplit" type="button" data-pdf-action><i data-lucide="scissors"></i> Split</button>
+            </div>
+            <button class="btn btn-sm btn-primary" id="pdfMerge" type="button" data-pdf-action><i data-lucide="layers"></i> Merge all</button>
+            <button class="btn btn-sm btn-ghost" id="pdfImages" type="button" data-pdf-action><i data-lucide="image"></i> Images to PDF</button>
+          </div>
+
+          <div class="pdf-status" id="pdfStatus" role="status" aria-live="polite">Add files to start.</div>
+          <div class="pdf-result" id="pdfResult" hidden></div>
+        </div>
+      </div>
     </section>
 
     <!-- ============================ DATA / TEXT ============================ -->
